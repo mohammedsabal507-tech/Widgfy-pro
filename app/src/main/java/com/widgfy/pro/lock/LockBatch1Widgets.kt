@@ -48,7 +48,6 @@ object LockBatch1Renderer {
         return pct to charging
     }
 
-    /** (name, minuteOfDay, progress 0..1, millisUntilNext) */
     fun nextPrayerInfo(c: Context): Triple<String, Int, Float> {
         val t = PrayerCalculator.calculate(
             WidgfyPrefs.getLat(c), WidgfyPrefs.getLon(c),
@@ -64,17 +63,14 @@ object LockBatch1Renderer {
         return if (nextIdx == -1) {
             val prev = list.last().second
             val next = list.first().second + 1440
-            val prog = ((nowMin - prev).toFloat() / (next - prev).coerceAtLeast(1)).coerceIn(0f, 1f)
-            Triple(list.first().first, list.first().second, prog)
+            Triple(list.first().first, list.first().second, ((nowMin - prev).toFloat() / (next - prev).coerceAtLeast(1)).coerceIn(0f, 1f))
         } else {
             val prev = if (nextIdx == 0) list.last().second - 1440 else list[nextIdx - 1].second
             val next = list[nextIdx].second
-            val prog = ((nowMin - prev).toFloat() / (next - prev).coerceAtLeast(1)).coerceIn(0f, 1f)
-            Triple(list[nextIdx].first, next, prog)
+            Triple(list[nextIdx].first, next, ((nowMin - prev).toFloat() / (next - prev).coerceAtLeast(1)).coerceIn(0f, 1f))
         }
     }
 
-    /** Next 3 upcoming prayers with (label, timeStr, isCurrent/Next) */
     fun next3PrayerRows(c: Context): List<Triple<String, String, Boolean>> {
         val t = PrayerCalculator.calculate(
             WidgfyPrefs.getLat(c), WidgfyPrefs.getLon(c),
@@ -94,234 +90,133 @@ object LockBatch1Renderer {
         }
     }
 
-    // 1. Progress bar bitmap for Next Prayer & Battery Bar
     fun renderProgressBar(c: Context, progress: Float, widthDp: Float = 112f, heightDp: Float = 4f): Bitmap {
         val d = c.resources.displayMetrics.density.coerceIn(2f, 3f)
-        val w = (widthDp * d).toInt().coerceAtLeast(16)
-        val h = (heightDp * d).toInt().coerceAtLeast(4)
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val col = baseColor(c)
-        val r = h / 2f
+        val w = (widthDp * d).toInt().coerceAtLeast(16); val h = (heightDp * d).toInt().coerceAtLeast(4)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = Canvas(bmp)
+        val col = baseColor(c); val r = h / 2f
         cv.drawRoundRect(0f, 0f, w.toFloat(), h.toFloat(), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dimColor(col, 85) })
-        val fw = (w * progress.coerceIn(0.04f, 1f))
-        cv.drawRoundRect(0f, 0f, fw, h.toFloat(), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+        cv.drawRoundRect(0f, 0f, w * progress.coerceIn(0.04f, 1f), h.toFloat(), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
         return bmp
     }
 
-    // 2. Next Prayer Arc Gauge (1x1)
     fun renderNextPrayerGauge(c: Context): Bitmap {
         val d = c.resources.displayMetrics.density.coerceIn(2.5f, 3.25f)
-        val s = (52f * d).toInt()
-        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val col = baseColor(c)
-        val tf = WidgfyPrefs.loadTypeface(c)
+        val s = (52f * d).toInt(); val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888); val cv = Canvas(bmp)
+        val col = baseColor(c); val tf = WidgfyPrefs.loadTypeface(c)
         val (name, min, prog) = nextPrayerInfo(c)
         val timeStr = PrayerCalculator.format(min, WidgfyPrefs.isUse24h(c), WidgfyPrefs.isArabicDigits(c))
-
-        val stroke = 3.8f * d
-        val pad = stroke + 1.5f * d
-        val oval = RectF(pad, pad, s - pad, s - pad)
-        cv.drawArc(oval, 135f, 270f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND; color = dimColor(col, 85)
-        })
-        cv.drawArc(oval, 135f, 270f * prog, false, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND; color = col
-        })
-
+        val stroke = 3.8f * d; val pad = stroke + 1.5f * d; val oval = RectF(pad, pad, s - pad, s - pad)
+        cv.drawArc(oval, 135f, 270f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND; color = dimColor(col, 85) })
+        cv.drawArc(oval, 135f, 270f * prog, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND; color = col })
         val cx = s / 2f
-        cv.drawText(name, cx, s * 0.48f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(tf, Typeface.BOLD); color = col; textAlign = Paint.Align.CENTER; textSize = 10.5f * d
-        })
-        cv.drawText(timeStr, cx, s * 0.68f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = tf; color = col; textAlign = Paint.Align.CENTER; textSize = 9.5f * d; fontFeatureSettings = "tnum"
-        })
+        cv.drawText(name, cx, s * 0.48f, Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(tf, Typeface.BOLD); color = col; textAlign = Paint.Align.CENTER; textSize = 10.5f * d })
+        cv.drawText(timeStr, cx, s * 0.68f, Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; color = col; textAlign = Paint.Align.CENTER; textSize = 9.5f * d; fontFeatureSettings = "tnum" })
         return bmp
     }
 
-    // 3. 3 Upcoming Prayers with Filled / Hollow Dot (2x1)
     fun renderNext3Prayers(c: Context): Bitmap {
         val d = c.resources.displayMetrics.density.coerceIn(2.5f, 3.25f)
-        val w = (122f * d).toInt(); val h = (52f * d).toInt()
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val col = baseColor(c)
-        val tf = WidgfyPrefs.loadTypeface(c)
-        val rows = next3PrayerRows(c)
-
+        val w = (122f * d).toInt(); val h = (52f * d).toInt(); val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = Canvas(bmp)
+        val col = baseColor(c); val tf = WidgfyPrefs.loadTypeface(c); val rows = next3PrayerRows(c)
         val labelP = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; color = col; textAlign = Paint.Align.RIGHT; textSize = 11f * d }
         val timeP = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; color = col; textAlign = Paint.Align.LEFT; textSize = 11f * d; fontFeatureSettings = "tnum" }
         val dotFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.FILL }
         val dotRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dimColor(col, 175); style = Paint.Style.STROKE; strokeWidth = 1.2f * d }
-
         val rowH = h / 3f
         rows.forEachIndexed { idx, (label, time, isNext) ->
-            val cy = rowH * idx + rowH / 2f
-            val fm = labelP.fontMetrics
-            val base = cy - (fm.ascent + fm.descent) / 2f
-            val dotX = w - 8f * d
+            val cy = rowH * idx + rowH / 2f; val fm = labelP.fontMetrics; val base = cy - (fm.ascent + fm.descent) / 2f; val dotX = w - 8f * d
             if (isNext) cv.drawCircle(dotX, cy, 3.2f * d, dotFill) else cv.drawCircle(dotX, cy, 3.2f * d, dotRing)
-            cv.drawText(label, dotX - 7f * d, base, labelP)
-            cv.drawText(time, 6f * d, base, timeP)
+            cv.drawText(label, dotX - 7f * d, base, labelP); cv.drawText(time, 6f * d, base, timeP)
         }
         return bmp
     }
 
-    // 4. Hijri Date (14 رجب 1448 - 1x1)
     fun renderHijriText1x1(c: Context): Bitmap {
         val d = c.resources.displayMetrics.density.coerceIn(2.5f, 3.25f)
-        val w = (58f * d).toInt(); val h = (52f * d).toInt()
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val col = baseColor(c)
-        val tf = WidgfyPrefs.loadTypeface(c)
+        val w = (58f * d).toInt(); val h = (52f * d).toInt(); val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = Canvas(bmp)
+        val col = baseColor(c); val tf = WidgfyPrefs.loadTypeface(c)
         val hijri = HijrahDate.from(LocalDate.now()).plus(WidgfyPrefs.getHijriOffset(c).toLong(), ChronoUnit.DAYS)
         val arDig = WidgfyPrefs.isArabicDigits(c)
         val day = hijri.get(ChronoField.DAY_OF_MONTH).toString().let { if (arDig) WidgfyPrefs.toArabicDigits(it) else it }
         val month = HIJRI_MONTHS_AR[(hijri.get(ChronoField.MONTH_OF_YEAR) - 1).coerceIn(0, 11)]
         val year = hijri.get(ChronoField.YEAR_OF_ERA).toString().let { if (arDig) WidgfyPrefs.toArabicDigits(it) else it }
-
-        val dayP = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(tf, Typeface.BOLD); color = col; textAlign = Paint.Align.RIGHT; textSize = 23f * d }
-        val mP = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; color = col; textAlign = Paint.Align.LEFT; textSize = 11f * d }
-        val yP = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; color = dimColor(col, 200); textAlign = Paint.Align.LEFT; textSize = 10f * d }
-
-        cv.drawText(day, w - 3f * d, h * 0.68f, dayP)
-        cv.drawText(month, 3f * d, h * 0.42f, mP)
-        cv.drawText(year, 3f * d, h * 0.70f, yP)
+        cv.drawText(day, w - 3f * d, h * 0.68f, Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(tf, Typeface.BOLD); color = col; textAlign = Paint.Align.RIGHT; textSize = 23f * d })
+        cv.drawText(month, 3f * d, h * 0.42f, Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; color = col; textAlign = Paint.Align.LEFT; textSize = 11f * d })
+        cv.drawText(year, 3f * d, h * 0.70f, Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; color = dimColor(col, 200); textAlign = Paint.Align.LEFT; textSize = 10f * d })
         return bmp
     }
 
-    // 5. Hijri Digital (28-08 / 1447 - 1x1)
     fun renderHijriDigital1x1(c: Context): Bitmap {
         val d = c.resources.displayMetrics.density.coerceIn(2.5f, 3.25f)
-        val w = (54f * d).toInt(); val h = (52f * d).toInt()
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val col = baseColor(c)
-        val tf = WidgfyPrefs.loadTypeface(c)
+        val w = (54f * d).toInt(); val h = (52f * d).toInt(); val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = Canvas(bmp)
+        val col = baseColor(c); val tf = WidgfyPrefs.loadTypeface(c)
         val hijri = HijrahDate.from(LocalDate.now()).plus(WidgfyPrefs.getHijriOffset(c).toLong(), ChronoUnit.DAYS)
         val arDig = WidgfyPrefs.isArabicDigits(c)
-        val dm = String.format(Locale.ENGLISH, "%02d-%02d", hijri.get(ChronoField.DAY_OF_MONTH), hijri.get(ChronoField.MONTH_OF_YEAR))
-            .let { if (arDig) WidgfyPrefs.toArabicDigits(it) else it }
+        val dm = String.format(Locale.ENGLISH, "%02d-%02d", hijri.get(ChronoField.DAY_OF_MONTH), hijri.get(ChronoField.MONTH_OF_YEAR)).let { if (arDig) WidgfyPrefs.toArabicDigits(it) else it }
         val yr = hijri.get(ChronoField.YEAR_OF_ERA).toString().let { if (arDig) WidgfyPrefs.toArabicDigits(it) else it }
-
         val cx = w / 2f
         cv.drawText(dm, cx, h * 0.48f, Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(tf, Typeface.BOLD); color = col; textAlign = Paint.Align.CENTER; textSize = 14.5f * d; fontFeatureSettings = "tnum" })
         cv.drawText(yr, cx, h * 0.76f, Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; color = dimColor(col, 210); textAlign = Paint.Align.CENTER; textSize = 12f * d; fontFeatureSettings = "tnum" })
         return bmp
     }
 
-    // 6. Gregorian Arabic (ديسمبر 23 - 2x1)
     fun renderGregorianAr(c: Context): Bitmap {
         val d = c.resources.displayMetrics.density.coerceIn(2.5f, 3.25f)
-        val w = (122f * d).toInt(); val h = (52f * d).toInt()
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val col = baseColor(c)
-        val tf = WidgfyPrefs.loadTypeface(c)
-        val now = LocalDate.now()
+        val w = (122f * d).toInt(); val h = (52f * d).toInt(); val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = Canvas(bmp)
+        val col = baseColor(c); val tf = WidgfyPrefs.loadTypeface(c); val now = LocalDate.now()
         val month = GREG_MONTHS_AR[(now.monthValue - 1).coerceIn(0, 11)]
         val day = now.dayOfMonth.toString().let { if (WidgfyPrefs.isArabicDigits(c)) WidgfyPrefs.toArabicDigits(it) else it }
-
-        cv.drawText(month, w / 2f, h * 0.42f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(tf, Typeface.BOLD); color = col; textAlign = Paint.Align.CENTER; textSize = 15f * d
-        })
-        cv.drawText(day, w / 2f, h * 0.80f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(tf, Typeface.BOLD); color = dimColor(col, 215); textAlign = Paint.Align.CENTER; textSize = 20f * d; fontFeatureSettings = "tnum"
-        })
+        cv.drawText(month, w / 2f, h * 0.42f, Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(tf, Typeface.BOLD); color = col; textAlign = Paint.Align.CENTER; textSize = 15f * d })
+        cv.drawText(day, w / 2f, h * 0.80f, Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(tf, Typeface.BOLD); color = dimColor(col, 215); textAlign = Paint.Align.CENTER; textSize = 20f * d; fontFeatureSettings = "tnum" })
         return bmp
     }
 
-    // 7. Mini 3-Week Calendar (2x1)
     fun renderMiniCalendar(c: Context): Bitmap {
         val d = c.resources.displayMetrics.density.coerceIn(2.5f, 3.25f)
-        val w = (126f * d).toInt(); val h = (52f * d).toInt()
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val col = baseColor(c)
-        val tf = WidgfyPrefs.loadTypeface(c)
-        val today = LocalDate.now()
-        val startOfWeek = today.minusDays((today.dayOfWeek.value % 7).toLong()) // Sunday = 0
-        val firstDay = startOfWeek.minusDays(7)
-        val letters = arrayOf("S", "M", "T", "W", "T", "F", "S")
-        val colW = w / 7f
-        val rowH = h / 4f
-
+        val w = (126f * d).toInt(); val h = (52f * d).toInt(); val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = Canvas(bmp)
+        val col = baseColor(c); val tf = WidgfyPrefs.loadTypeface(c); val today = LocalDate.now()
+        val firstDay = today.minusDays((today.dayOfWeek.value % 7).toLong()).minusDays(7)
+        val letters = arrayOf("S", "M", "T", "W", "T", "F", "S"); val colW = w / 7f; val rowH = h / 4f
         val hdrP = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(tf, Typeface.BOLD); color = col; textAlign = Paint.Align.CENTER; textSize = 8.5f * d }
         val dayP = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; color = dimColor(col, 210); textAlign = Paint.Align.CENTER; textSize = 8.5f * d; fontFeatureSettings = "tnum" }
         val todayBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.FILL }
         val todayTxt = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(tf, Typeface.BOLD); color = Color.BLACK; textAlign = Paint.Align.CENTER; textSize = 8.5f * d; fontFeatureSettings = "tnum" }
-
-        for (i in 0..6) {
-            val cx = colW * i + colW / 2f
-            cv.drawText(letters[i], cx, rowH * 0.78f, hdrP)
-        }
-        for (row in 0..2) {
-            for (i in 0..6) {
-                val dt = firstDay.plusDays((row * 7 + i).toLong())
-                val cx = colW * i + colW / 2f
-                val cy = rowH * (row + 1) + rowH / 2f
-                if (dt == today) {
-                    val pr = RectF(cx - 7.5f * d, cy - 5.2f * d, cx + 7.5f * d, cy + 5.2f * d)
-                    cv.drawRoundRect(pr, 5.2f * d, 5.2f * d, todayBg)
-                    val fm = todayTxt.fontMetrics
-                    cv.drawText(dt.dayOfMonth.toString(), cx, cy - (fm.ascent + fm.descent) / 2f, todayTxt)
-                } else {
-                    val fm = dayP.fontMetrics
-                    dayP.alpha = if (dt.monthValue == today.monthValue) 220 else 110
-                    cv.drawText(dt.dayOfMonth.toString(), cx, cy - (fm.ascent + fm.descent) / 2f, dayP)
-                }
+        for (i in 0..6) cv.drawText(letters[i], colW * i + colW / 2f, rowH * 0.78f, hdrP)
+        for (row in 0..2) for (i in 0..6) {
+            val dt = firstDay.plusDays((row * 7 + i).toLong()); val cx = colW * i + colW / 2f; val cy = rowH * (row + 1) + rowH / 2f
+            if (dt == today) {
+                cv.drawRoundRect(RectF(cx - 7.5f * d, cy - 5.2f * d, cx + 7.5f * d, cy + 5.2f * d), 5.2f * d, 5.2f * d, todayBg)
+                val fm = todayTxt.fontMetrics; cv.drawText(dt.dayOfMonth.toString(), cx, cy - (fm.ascent + fm.descent) / 2f, todayTxt)
+            } else {
+                val fm = dayP.fontMetrics; dayP.alpha = if (dt.monthValue == today.monthValue) 220 else 110
+                cv.drawText(dt.dayOfMonth.toString(), cx, cy - (fm.ascent + fm.descent) / 2f, dayP)
             }
         }
         return bmp
     }
 
-    // 8A. Battery Bar (2x1)
     fun renderBatteryBar(c: Context): Bitmap {
         val d = c.resources.displayMetrics.density.coerceIn(2.5f, 3.25f)
-        val w = (122f * d).toInt(); val h = (52f * d).toInt()
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val col = baseColor(c)
-        val tf = WidgfyPrefs.loadTypeface(c)
-        val (pct, charging) = getBatteryInfo(c)
+        val w = (122f * d).toInt(); val h = (52f * d).toInt(); val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = Canvas(bmp)
+        val col = baseColor(c); val tf = WidgfyPrefs.loadTypeface(c); val (pct, charging) = getBatteryInfo(c)
         val pctStr = (if (WidgfyPrefs.isArabicDigits(c)) WidgfyPrefs.toArabicDigits("$pct") else "$pct") + "%"
-        val devName = Build.MODEL.take(14)
-
-        val pPct = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(tf, Typeface.BOLD); color = col; textAlign = Paint.Align.RIGHT; textSize = 15f * d; fontFeatureSettings = "tnum" }
-        val pDev = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; color = dimColor(col, 210); textAlign = Paint.Align.RIGHT; textSize = 10f * d }
-        cv.drawText(pctStr + if (charging) " ⚡" else "", w - 6f * d, h * 0.42f, pPct)
-        cv.drawText(devName, w - 6f * d, h * 0.68f, pDev)
-
+        cv.drawText(pctStr + if (charging) " ⚡" else "", w - 6f * d, h * 0.42f, Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(tf, Typeface.BOLD); color = col; textAlign = Paint.Align.RIGHT; textSize = 15f * d; fontFeatureSettings = "tnum" })
+        cv.drawText(Build.MODEL.take(14), w - 6f * d, h * 0.68f, Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; color = dimColor(col, 210); textAlign = Paint.Align.RIGHT; textSize = 10f * d })
         val barTop = h * 0.80f; val barH = 4.2f * d
         cv.drawRoundRect(6f * d, barTop, w - 6f * d, barTop + barH, barH / 2f, barH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dimColor(col, 85) })
-        val fw = 6f * d + ((w - 12f * d) * (pct / 100f)).coerceAtLeast(barH)
-        cv.drawRoundRect(6f * d, barTop, fw, barTop + barH, barH / 2f, barH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+        cv.drawRoundRect(6f * d, barTop, 6f * d + ((w - 12f * d) * (pct / 100f)).coerceAtLeast(barH), barTop + barH, barH / 2f, barH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
         return bmp
     }
 
-    // 8B. Battery Ring (1x1)
     fun renderBatteryRing(c: Context): Bitmap {
         val d = c.resources.displayMetrics.density.coerceIn(2.5f, 3.25f)
-        val s = (52f * d).toInt()
-        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val col = baseColor(c)
-        val tf = WidgfyPrefs.loadTypeface(c)
-        val (pct, charging) = getBatteryInfo(c)
-
-        val stroke = 3.8f * d
-        val pad = stroke + 1.5f * d
-        val oval = RectF(pad, pad, s - pad, s - pad)
+        val s = (52f * d).toInt(); val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888); val cv = Canvas(bmp)
+        val col = baseColor(c); val tf = WidgfyPrefs.loadTypeface(c); val (pct, charging) = getBatteryInfo(c)
+        val stroke = 3.8f * d; val pad = stroke + 1.5f * d; val oval = RectF(pad, pad, s - pad, s - pad)
         cv.drawArc(oval, -90f, 360f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; color = dimColor(col, 85) })
         cv.drawArc(oval, -90f, 360f * (pct / 100f), false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND; color = col })
-
-        val cx = s / 2f
-        val txt = (if (charging) "⚡" else "") + "$pct%"
-        cv.drawText(txt, cx, s * 0.56f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(tf, Typeface.BOLD); color = col; textAlign = Paint.Align.CENTER; textSize = 11.5f * d; fontFeatureSettings = "tnum"
-        })
+        cv.drawText((if (charging) "⚡" else "") + "$pct%", s / 2f, s * 0.56f, Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(tf, Typeface.BOLD); color = col; textAlign = Paint.Align.CENTER; textSize = 11.5f * d; fontFeatureSettings = "tnum" })
         return bmp
     }
 }
@@ -330,8 +225,7 @@ object LockBatch1Updater {
     fun refreshAll(c: Context) {
         val m = AppWidgetManager.getInstance(c)
         fun upd(cls: Class<*>, fn: (Context, AppWidgetManager, IntArray) -> Unit) {
-            val ids = m.getAppWidgetIds(ComponentName(c, cls))
-            if (ids.isNotEmpty()) fn(c, m, ids)
+            val ids = m.getAppWidgetIds(ComponentName(c, cls)); if (ids.isNotEmpty()) fn(c, m, ids)
         }
         upd(NextPrayerBarLockWidgetProvider::class.java, NextPrayerBarLockWidgetProvider::update)
         upd(NextPrayerGaugeLockWidgetProvider::class.java, NextPrayerGaugeLockWidgetProvider::update)
@@ -347,12 +241,7 @@ object LockBatch1Updater {
 
 private fun simpleBmpProvider(c: Context, m: AppWidgetManager, ids: IntArray, layout: Int, rootId: Int, imgId: Int, bmp: Bitmap, req: Int) {
     val pi = LockPrayerScheduler.openLockSettingsPi(c, req)
-    ids.forEach { id ->
-        val v = RemoteViews(c.packageName, layout)
-        v.setImageViewBitmap(imgId, bmp)
-        v.setOnClickPendingIntent(rootId, pi)
-        m.updateAppWidget(id, v)
-    }
+    ids.forEach { id -> val v = RemoteViews(c.packageName, layout); v.setImageViewBitmap(imgId, bmp); v.setOnClickPendingIntent(rootId, pi); m.updateAppWidget(id, v) }
 }
 
 class NextPrayerBarLockWidgetProvider : AppWidgetProvider() {
@@ -361,19 +250,14 @@ class NextPrayerBarLockWidgetProvider : AppWidgetProvider() {
         fun update(c: Context, m: AppWidgetManager, ids: IntArray) {
             val (name, min, prog) = LockBatch1Renderer.nextPrayerInfo(c)
             val timeStr = PrayerCalculator.format(min, WidgfyPrefs.isUse24h(c), WidgfyPrefs.isArabicDigits(c))
-            val now = LocalTime.now()
-            val diffMin = ((min - (now.hour * 60 + now.minute)) + 1440) % 1440
-            val barBmp = LockBatch1Renderer.renderProgressBar(c, prog)
-            val pi = LockPrayerScheduler.openLockSettingsPi(c, 8201)
+            val now = LocalTime.now(); val diffMin = ((min - (now.hour * 60 + now.minute)) + 1440) % 1440
+            val barBmp = LockBatch1Renderer.renderProgressBar(c, prog); val pi = LockPrayerScheduler.openLockSettingsPi(c, 8201)
             ids.forEach { id ->
                 val v = RemoteViews(c.packageName, R.layout.widget_lock_next_prayer_bar)
-                v.setTextViewText(R.id.lnp_name, "$name ☼")
-                v.setTextViewText(R.id.lnp_time, timeStr)
-                v.setImageViewBitmap(R.id.lnp_bar, barBmp)
-                v.setChronometerCountDown(R.id.lnp_timer, true)
+                v.setTextViewText(R.id.lnp_name, "$name ☼"); v.setTextViewText(R.id.lnp_time, timeStr)
+                v.setImageViewBitmap(R.id.lnp_bar, barBmp); v.setChronometerCountDown(R.id.lnp_timer, true)
                 v.setChronometer(R.id.lnp_timer, SystemClock.elapsedRealtime() + diffMin * 60_000L, "$name بعد: %s", true)
-                v.setOnClickPendingIntent(R.id.lnp_root, pi)
-                m.updateAppWidget(id, v)
+                v.setOnClickPendingIntent(R.id.lnp_root, pi); m.updateAppWidget(id, v)
             }
         }
     }
@@ -410,11 +294,13 @@ class MiniCalendarLockWidgetProvider : AppWidgetProvider() {
 }
 
 class BatteryBarLockWidgetProvider : AppWidgetProvider() {
+    override fun onReceive(c: Context, i: Intent) { super.onReceive(c, i); if (i.action in listOf(Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED)) LockBatch1Updater.refreshAll(c) }
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = update(c, m, ids)
     companion object { fun update(c: Context, m: AppWidgetManager, ids: IntArray) = simpleBmpProvider(c, m, ids, R.layout.widget_lock_slot_2x1, R.id.ls2_root, R.id.ls2_img, LockBatch1Renderer.renderBatteryBar(c), 8208) }
 }
 
 class BatteryRingLockWidgetProvider : AppWidgetProvider() {
+    override fun onReceive(c: Context, i: Intent) { super.onReceive(c, i); if (i.action in listOf(Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED)) LockBatch1Updater.refreshAll(c) }
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = update(c, m, ids)
     companion object { fun update(c: Context, m: AppWidgetManager, ids: IntArray) = simpleBmpProvider(c, m, ids, R.layout.widget_lock_slot_1x1, R.id.ls1_root, R.id.ls1_img, LockBatch1Renderer.renderBatteryRing(c), 8209) }
 }
