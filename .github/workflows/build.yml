@@ -74,7 +74,34 @@ jobs:
           plugins {
               id("com.android.application")
               id("org.jetbrains.kotlin.android")
-              id("org.jetbrains.kotlin.plugin.compose")
+              id("org.jetbrains.kotlin.plugin.compose")          cat << 'EOF' > app/src/main/res/layout/widget_lock_slot_1x1.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/ls1_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
+              <ImageView android:id="@+id/ls1_img" android:layout_width="54dp" android:layout_height="52dp" android:layout_gravity="center" android:scaleType="fitCenter" />
+          </FrameLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/widget_lock_slot_2x1.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/ls2_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
+              <ImageView android:id="@+id/ls2_img" android:layout_width="124dp" android:layout_height="52dp" android:layout_gravity="center" android:scaleType="fitCenter" />
+          </FrameLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/widget_lock_next_prayer_bar.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/lnp_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
+              <LinearLayout android:layout_width="124dp" android:layout_height="52dp" android:layout_gravity="center" android:gravity="center_vertical" android:orientation="vertical" android:layoutDirection="ltr" android:paddingHorizontal="6dp">
+                  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                      <TextView android:id="@+id/lnp_time" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start" android:text="02:50" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+                      <TextView android:id="@+id/lnp_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="العصر ☼" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+                  </LinearLayout>
+                  <ImageView android:id="@+id/lnp_bar" android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginVertical="3dp" android:scaleType="fitXY" />
+                  <Chronometer android:id="@+id/lnp_timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="start" android:textColor="#CCFFFFFF" android:textSize="10sp" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
+              </LinearLayout>
+          </FrameLayout>
+          EOF
+
           }
           android {
               namespace = "com.widgfy.pro"
