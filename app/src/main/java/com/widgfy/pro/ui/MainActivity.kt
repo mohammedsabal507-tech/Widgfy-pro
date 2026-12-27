@@ -63,7 +63,6 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
@@ -131,13 +130,13 @@ private fun WidgfyProRoot(resumeTick: Int, requestedPage: String?, onConsumePage
                         when (tab) {
                             0 -> SettingsMainTab(
                                 p, isArabic, isDark, use24h,
-                                onArabic = { isArabic = it; WidgfyPrefs.setArabic(context, it) },
+                                onArabic = { isArabic = it; WidgfyPrefs.setArabic(context, it); HomeWidgetUpdater.updateAll(context) },
                                 onDark = { isDark = it; WidgfyPrefs.setDark(context, it) },
                                 onUse24h = { use24h = it; WidgfyPrefs.setUse24h(context, it); HomeWidgetUpdater.updateAll(context); LockPrayerScheduler.refreshAll(context) },
                                 onOpenSub = { subPage = it }
                             )
                             1 -> EmptyWallpapersTab(p, isArabic)
-                            else -> HomeWidgetsGridTab(p, isArabic, use24h, resumeTick + editorSavedTick) { editingKind = it }
+                            else -> HomeWidgetsGridTab(p, isArabic, resumeTick + editorSavedTick) { editingKind = it }
                         }
                     }
                     FloatingGlassNavBar(activeTab, isArabic, p, { activeTab = it }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp))
@@ -152,16 +151,11 @@ private fun WidgfyProRoot(resumeTick: Int, requestedPage: String?, onConsumePage
 }
 
 @Composable
-private fun HomeWidgetsGridTab(p: GlassPalette, isArabic: Boolean, use24h: Boolean, refreshTick: Int, onEditWidget: (HomeWidgetKind) -> Unit) {
+private fun HomeWidgetsGridTab(p: GlassPalette, isArabic: Boolean, refreshTick: Int, onEditWidget: (HomeWidgetKind) -> Unit) {
     val context = LocalContext.current
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { nowMs = System.currentTimeMillis(); delay(5000L) } }
     val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
-    val fmt = SimpleDateFormat(if (use24h) "HH:mm" else "hh:mm", Locale.ENGLISH)
-    val tStr = fmt.format(cal.time)
-    val prevStr = fmt.format((cal.clone() as Calendar).apply { add(Calendar.MINUTE, -1) }.time)
-    val nextStr = fmt.format((cal.clone() as Calendar).apply { add(Calendar.MINUTE, 1) }.time)
-    val dStr = SimpleDateFormat("EEE, MMM d", Locale.ENGLISH).format(cal.time)
 
     val cards = listOf(
         Triple(HomeWidgetKind.CLOCK, GlassClockWidgetProvider::class.java, 1),
@@ -181,25 +175,59 @@ private fun HomeWidgetsGridTab(p: GlassPalette, isArabic: Boolean, use24h: Boole
                 for (idx in rowStart until rowStart + 2) {
                     val (kind, cls, num) = cards[idx]
                     val st = remember(refreshTick, kind) { WidgfyPrefs.getHomeStyle(context, kind) }
+                    val wIsAr = WidgfyPrefs.resolveWidgetIsArabic(context, st)
+                    val wUse24 = WidgfyPrefs.resolveWidgetUse24h(context, st)
+                    val tStr = WidgfyPrefs.formatWidgetTime(cal.time, wUse24, st.arabicDigits)
+                    val prevStr = WidgfyPrefs.formatWidgetTime((cal.clone() as Calendar).apply { add(Calendar.MINUTE, -1) }.time, wUse24, st.arabicDigits)
+                    val nextStr = WidgfyPrefs.formatWidgetTime((cal.clone() as Calendar).apply { add(Calendar.MINUTE, 1) }.time, wUse24, st.arabicDigits)
+                    val dStr = WidgfyPrefs.formatWidgetDate(cal.time, wIsAr, st.arabicDigits)
+                    val lblStr = WidgfyPrefs.resolveWidgetDisplayName(context, kind, st)
+
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        GlassCard(p, Modifier.fillMaxWidth().height(148.dp).clickable { onEditWidget(kind) }, radius = 24) {
-                            Box(Modifier.fillMaxSize().padding(12.dp), Alignment.Center) {
-                                val tintC = Color(st.tintColor); val textC = Color(st.textColor); val shape = RoundedCornerShape(st.cornerRadiusDp.coerceAtMost(24f).dp)
-                                Box(Modifier.fillMaxWidth().height(if (kind == HomeWidgetKind.PILL) 56.dp else if (kind == HomeWidgetKind.MINI) 78.dp else 108.dp).widthIn(max = if (kind == HomeWidgetKind.MINI) 78.dp else 150.dp).clip(shape).background(tintC.copy(alpha = st.glassOpacity)).border(1.dp, Color.White.copy(alpha = st.glassEdgeGlow.coerceAtLeast(0.15f)), shape).padding(6.dp), Alignment.Center) {
-                                    if (kind == HomeWidgetKind.ROLLER) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text("Time", color = textC.copy(alpha = 0.65f), fontSize = 8.sp)
-                                            Text(prevStr, color = textC.copy(alpha = 0.45f), fontSize = 12.sp)
-                                            Text(tStr, color = textC, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                                            Text(nextStr, color = textC.copy(alpha = 0.45f), fontSize = 12.sp)
+                        GlassCard(p, Modifier.fillMaxWidth().aspectRatio(1f).clickable { onEditWidget(kind) }, radius = 24) {
+                            Column(Modifier.fillMaxSize().padding(10.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+                                val tintC = Color(st.tintColor); val textC = Color(st.textColor)
+                                val shape = RoundedCornerShape(st.cornerRadiusDp.coerceAtMost(24f).dp)
+                                Box(
+                                    Modifier
+                                        .size(if (st.showWidgetName) 104.dp else 118.dp)
+                                        .clip(shape)
+                                        .background(tintC.copy(alpha = st.glassOpacity))
+                                        .border(1.dp, Color.White.copy(alpha = st.glassEdgeGlow.coerceAtLeast(0.15f)), shape)
+                                        .padding(6.dp),
+                                    Alignment.Center
+                                ) {
+                                    when (kind) {
+                                        HomeWidgetKind.ROLLER -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(if (wIsAr) "الوقت" else "Time", color = textC.copy(alpha = 0.65f), fontSize = 8.sp)
+                                            Text(prevStr, color = textC.copy(alpha = 0.45f), fontSize = 11.sp)
+                                            Text(tStr, color = textC, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                            Text(nextStr, color = textC.copy(alpha = 0.45f), fontSize = 11.sp)
                                         }
-                                    } else {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            if (kind == HomeWidgetKind.CLOCK) Text(dStr, color = textC.copy(alpha = 0.8f), fontSize = 9.5.sp)
-                                            Text(tStr, color = textC, fontSize = when (kind) { HomeWidgetKind.CLOCK -> 26.sp; HomeWidgetKind.PILL -> 16.sp; else -> 14.sp }, fontWeight = FontWeight.Bold)
-                                            if (kind == HomeWidgetKind.PILL || kind == HomeWidgetKind.MINI) Text(dStr, color = textC.copy(alpha = 0.8f), fontSize = 9.sp)
+                                        HomeWidgetKind.CLOCK -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(dStr, color = textC.copy(alpha = 0.8f), fontSize = 8.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(tStr, color = textC, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                            Text(WidgfyPrefs.formatWidgetPeriod(cal.time, wUse24, wIsAr, st.arabicDigits), color = GLASS_SECONDARY, fontSize = 9.sp)
+                                        }
+                                        HomeWidgetKind.PILL -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Box(Modifier.clip(CircleShape).background(textC.copy(alpha = 0.16f)).border(0.7.dp, textC.copy(alpha = 0.35f), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                                Text(tStr, color = textC, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(dStr, color = textC.copy(alpha = 0.8f), fontSize = 8.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        HomeWidgetKind.MINI -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(tStr, color = textC, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                            Spacer(Modifier.height(4.dp))
+                                            Box(Modifier.clip(CircleShape).background(GLASS_PRIMARY.copy(alpha = 0.3f)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                                                Text(dStr, color = textC, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
                                         }
                                     }
+                                }
+                                if (st.showWidgetName) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(lblStr, color = p.textMain, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
