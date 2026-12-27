@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.widgfy.pro.core.HomeWidgetKind
+import com.widgfy.pro.core.LockShortcutKind
 import com.widgfy.pro.core.PrayerCalculator
 import com.widgfy.pro.core.WidgfyPrefs
 import com.widgfy.pro.home.*
@@ -143,13 +144,7 @@ private fun WidgfyProRoot(resumeTick: Int, requestedPage: String?, onConsumePage
                 }
 
                 editingKind?.let { kind ->
-                    WidgetEditorSheet(
-                        kind = kind,
-                        p = p,
-                        isArabic = isArabic,
-                        onDismiss = { editingKind = null },
-                        onSaved = { editingKind = null; editorSavedTick++ }
-                    )
+                    WidgetEditorSheet(kind, p, isArabic, { editingKind = null }) { editingKind = null; editorSavedTick++ }
                 }
             }
         }
@@ -303,12 +298,12 @@ private fun PrayerSettingsPage(p: GlassPalette, isArabic: Boolean, onBack: () ->
     fun updateLocUi() {
         savedCity = WidgfyPrefs.getCity(context)
         savedCoords = String.format(Locale.ENGLISH, "%.4f, %.4f", WidgfyPrefs.getLat(context), WidgfyPrefs.getLon(context))
-        LockPrayerScheduler.refreshAll(context)
+        LockPrayerScheduler.refreshAll(context, forceWeather = true)
     }
     fun grabGps() {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val loc = lm.getProviders(true).asSequence().mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
-        if (loc != null) { WidgfyPrefs.setLocation(context, if (isArabic) "موقعي الحالي" else "Current Location", loc.latitude, loc.longitude); updateLocUi(); Toast.makeText(context, if (isArabic) "تم حفظ موقعك الحالي" else "Location updated", Toast.LENGTH_SHORT).show() }
+        if (loc != null) { WidgfyPrefs.setLocation(context, if (isArabic) "موقعي الحالي" else "Current Location", loc.latitude, loc.longitude); updateLocUi(); Toast.makeText(context, if (isArabic) "تم حفظ موقعك الحالي وتحديث الطقس والصلاة" else "Location updated", Toast.LENGTH_SHORT).show() }
         else Toast.makeText(context, if (isArabic) "شغّل GPS أو ابحث باسم المدينة" else "Enable GPS or search city", Toast.LENGTH_LONG).show()
     }
     val locPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { if (it.values.any { g -> g }) grabGps() }
@@ -336,7 +331,7 @@ private fun PrayerSettingsPage(p: GlassPalette, isArabic: Boolean, onBack: () ->
                                     conn = (URL("https://geocoding-api.open-meteo.com/v1/search?name=" + URLEncoder.encode(q, "UTF-8") + "&count=1&language=ar&format=json").openConnection() as HttpURLConnection).apply { connectTimeout = 10_000; readTimeout = 12_000 }
                                     val first = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).optJSONArray("results")?.optJSONObject(0)
                                     (context as? Activity)?.runOnUiThread {
-                                        if (first != null) { WidgfyPrefs.setLocation(context, first.optString("name", q), first.getDouble("latitude"), first.getDouble("longitude")); updateLocUi(); Toast.makeText(context, "تم الحفظ", Toast.LENGTH_SHORT).show() }
+                                        if (first != null) { WidgfyPrefs.setLocation(context, first.optString("name", q), first.getDouble("latitude"), first.getDouble("longitude")); updateLocUi(); Toast.makeText(context, "تم الحفظ وتحديث الطقس والصلاة", Toast.LENGTH_SHORT).show() }
                                         else Toast.makeText(context, "لم يتم العثور على المدينة", Toast.LENGTH_SHORT).show()
                                     }
                                 } catch (_: Exception) { (context as? Activity)?.runOnUiThread { Toast.makeText(context, "تعذّر البحث", Toast.LENGTH_SHORT).show() } }
@@ -441,8 +436,10 @@ private fun LockWidgetsSettingsPage(p: GlassPalette, isArabic: Boolean, onBack: 
     var fontChoice by remember { mutableStateOf(WidgfyPrefs.getFontChoice(context)) }
     var customFontName by remember { mutableStateOf(WidgfyPrefs.getCustomFontName(context)) }
     var textColor by remember { mutableIntStateOf(WidgfyPrefs.getLockTextColor(context)) }
+    var shortcut1 by remember { mutableStateOf(WidgfyPrefs.getLockShortcut(context, 1)) }
+    var shortcut2 by remember { mutableStateOf(WidgfyPrefs.getLockShortcut(context, 2)) }
     var previewVer by remember { mutableIntStateOf(0) }
-    fun commitUpdate() { previewVer++; LockPrayerScheduler.refreshAll(context) }
+    fun commitUpdate(forceWeather: Boolean = false) { previewVer++; LockPrayerScheduler.refreshAll(context, forceWeather) }
 
     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -464,18 +461,11 @@ private fun LockWidgetsSettingsPage(p: GlassPalette, isArabic: Boolean, onBack: 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(18.dp)) {
         GlassSubHeader(p, if (isArabic) "إعدادات ويدجت القفل" else "Lock Widget Settings", onBack)
 
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(GLASS_PRIMARY.copy(alpha = if (followClock) 0.18f else 0.07f))
-                .border(1.dp, if (followClock) GLASS_PRIMARY.copy(alpha = 0.65f) else p.chipBorder, RoundedCornerShape(22.dp))
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(GLASS_PRIMARY.copy(alpha = if (followClock) 0.18f else 0.07f)).border(1.dp, if (followClock) GLASS_PRIMARY.copy(alpha = 0.65f) else p.chipBorder, RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(if (isArabic) "تغيير اللون تلقائياً مع ساعة القفل" else "Sync Color with Lock Clock", color = p.textMain, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
-                    Text(if (isArabic) "يتبع لون الساعة تلقائياً في One UI (بدون خط خارجي)" else "Adapts automatically to One UI clock color", color = p.textSub, fontSize = 11.5.sp)
+                    Text(if (isArabic) "يتبع لون الساعة تلقائياً في One UI" else "Adapts automatically to One UI clock color", color = p.textSub, fontSize = 11.5.sp)
                 }
                 Switch(checked = followClock, onCheckedChange = { followClock = it; WidgfyPrefs.setLockFollowClockColor(context, it); commitUpdate() })
             }
@@ -492,6 +482,36 @@ private fun LockWidgetsSettingsPage(p: GlassPalette, isArabic: Boolean, onBack: 
                 }
             }
         }
+
+        Spacer(Modifier.height(14.dp))
+        GlassCard(p, Modifier.fillMaxWidth(), radius = 24) {
+            Column(Modifier.padding(16.dp)) {
+                Text(if (isArabic) "الاختصارات السريعة لشاشة القفل (1×1)" else "Lock Quick Shortcuts (1x1)", color = p.textMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(10.dp))
+                Text(if (isArabic) "اختصار سريع 1" else "Quick Shortcut 1", color = p.textSub, fontSize = 12.5.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LockShortcutKind.values().forEach { sc ->
+                        val sel = shortcut1 == sc
+                        Box(Modifier.clip(RoundedCornerShape(14.dp)).background(if (sel) GLASS_PRIMARY else p.chipBg).border(0.85.dp, if (sel) GLASS_PRIMARY else p.chipBorder, RoundedCornerShape(14.dp)).clickable { shortcut1 = sc; WidgfyPrefs.setLockShortcut(context, 1, sc); commitUpdate() }.padding(horizontal = 12.dp, vertical = 7.dp)) {
+                            Text(if (isArabic) sc.labelAr else sc.labelEn, color = if (sel) Color.White else p.textMain, fontSize = 12.sp)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(if (isArabic) "اختصار سريع 2" else "Quick Shortcut 2", color = p.textSub, fontSize = 12.5.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LockShortcutKind.values().forEach { sc ->
+                        val sel = shortcut2 == sc
+                        Box(Modifier.clip(RoundedCornerShape(14.dp)).background(if (sel) GLASS_PRIMARY else p.chipBg).border(0.85.dp, if (sel) GLASS_PRIMARY else p.chipBorder, RoundedCornerShape(14.dp)).clickable { shortcut2 = sc; WidgfyPrefs.setLockShortcut(context, 2, sc); commitUpdate() }.padding(horizontal = 12.dp, vertical = 7.dp)) {
+                            Text(if (isArabic) sc.labelAr else sc.labelEn, color = if (sel) Color.White else p.textMain, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+
         Spacer(Modifier.height(14.dp))
         GlassCard(p, Modifier.fillMaxWidth(), radius = 24) {
             Column(Modifier.padding(16.dp)) {
@@ -506,6 +526,7 @@ private fun LockWidgetsSettingsPage(p: GlassPalette, isArabic: Boolean, onBack: 
                 }
             }
         }
+
         Spacer(Modifier.height(14.dp))
         GlassCard(p, Modifier.fillMaxWidth(), radius = 24) {
             Column(Modifier.padding(16.dp)) {
@@ -534,6 +555,10 @@ private fun LockWidgetsSettingsPage(p: GlassPalette, isArabic: Boolean, onBack: 
                             Box(Modifier.size(34.dp).clip(CircleShape).background(Color(c)).border(if (sel) 2.5.dp else 1.dp, if (sel) GLASS_PRIMARY else p.chipBorder, CircleShape).clickable { textColor = c; WidgfyPrefs.setLockTextColor(context, c); commitUpdate() })
                         }
                     }
+                }
+                Spacer(Modifier.height(14.dp))
+                Button(onClick = { commitUpdate(forceWeather = true); Toast.makeText(context, if (isArabic) "تم تحديث كل ويدجتات شاشة القفل والطقس" else "Refreshed all lock widgets", Toast.LENGTH_SHORT).show() }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = GLASS_PRIMARY)) {
+                    Text(if (isArabic) "تحديث كل ويدجتات القفل والطقس الآن" else "Refresh All Lock Widgets & Weather", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                 }
             }
         }
