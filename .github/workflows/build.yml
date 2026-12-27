@@ -21,6 +21,7 @@ jobs:
             "app/src/main/java/com/widgfy/pro/home/HomeWidgetProviders.kt" \
             "app/src/main/java/com/widgfy/pro/lock/LockPrayerWidgets.kt" \
             "app/src/main/java/com/widgfy/pro/ui/GlassComponents.kt" \
+            "app/src/main/java/com/widgfy/pro/ui/WidgetEditorSheet.kt" \
             "app/src/main/java/com/widgfy/pro/ui/WidgetConfigActivity.kt" \
             "app/src/main/java/com/widgfy/pro/ui/MainActivity.kt"
           do
@@ -30,10 +31,10 @@ jobs:
             fi
           done
           if [ "$MISSING" -ne 0 ]; then
-            echo "Add all 7 Kotlin files before running build."
+            echo "Add all 8 Kotlin files before running build."
             exit 1
           fi
-          echo "All 7 Widgfy Pro Kotlin files verified."
+          echo "All 8 Widgfy Pro Kotlin files verified."
 
       - name: Generate Gradle, Manifest & XML Resources
         run: |
@@ -80,8 +81,8 @@ jobs:
                   applicationId = "com.widgfy.pro"
                   minSdk = 26
                   targetSdk = 35
-                  versionCode = 1
-                  versionName = "1.0"
+                  versionCode = 2
+                  versionName = "1.1"
               }
               buildTypes { release { isMinifyEnabled = false } }
               compileOptions {
@@ -130,7 +131,13 @@ jobs:
                       </intent-filter>
                   </activity>
 
-                  <activity android:name=".ui.WidgetConfigActivity" android:exported="true" android:excludeFromRecents="true" android:screenOrientation="portrait">
+                  <activity
+                      android:name=".ui.WidgetConfigActivity"
+                      android:exported="true"
+                      android:excludeFromRecents="true"
+                      android:taskAffinity=""
+                      android:theme="@android:style/Theme.Translucent.NoTitleBar"
+                      android:screenOrientation="portrait">
                       <intent-filter>
                           <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
                       </intent-filter>
@@ -154,6 +161,7 @@ jobs:
                           <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                           <action android:name="android.intent.action.DATE_CHANGED" />
                           <action android:name="android.intent.action.BOOT_COMPLETED" />
+                          <action android:name="com.widgfy.pro.ACTION_TIME_ROLL_TICK" />
                       </intent-filter>
                       <meta-data android:name="android.appwidget.provider" android:resource="@xml/home_roller_info" />
                   </receiver>
@@ -267,12 +275,7 @@ jobs:
           cat << 'EOF' > app/src/main/res/layout/widget_home_roller.xml
           <?xml version="1.0" encoding="utf-8"?>
           <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hw_root" android:layout_width="match_parent" android:layout_height="match_parent">
-              <ImageView android:id="@+id/hw_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
-              <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="horizontal" android:padding="10dp">
-                  <TextClock android:id="@+id/hw_hour" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="hh" android:format24Hour="HH" android:textColor="#FFFFFF" android:textSize="38sp" android:textStyle="bold" android:maxLines="1" />
-                  <TextView android:id="@+id/hw_colon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=":" android:textColor="#38BDF8" android:textSize="34sp" android:textStyle="bold" android:paddingStart="3dp" android:paddingEnd="3dp" />
-                  <TextClock android:id="@+id/hw_min" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="mm" android:format24Hour="mm" android:textColor="#E2ECF7" android:textSize="38sp" android:textStyle="bold" android:maxLines="1" />
-              </LinearLayout>
+              <ImageView android:id="@+id/hw_roller_canvas" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
           </FrameLayout>
           EOF
 
@@ -300,15 +303,107 @@ jobs:
 
           cat << 'EOF' > app/src/main/res/layout/widget_lock_prayer_morning.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/lock_prayer_morning_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent" android:clipChildren="false" android:clipToPadding="false">
-              <ImageView android:id="@+id/lock_prayer_morning_img" android:layout_width="116dp" android:layout_height="52dp" android:layout_gravity="center" android:adjustViewBounds="true" android:background="@android:color/transparent" android:contentDescription="@string/lock_prayer_morning_label" android:scaleType="fitCenter" />
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/lock_prayer_morning_root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="@android:color/transparent"
+              android:clipChildren="false"
+              android:clipToPadding="false">
+
+              <LinearLayout
+                  android:id="@+id/lock_morning_text_group"
+                  android:layout_width="116dp"
+                  android:layout_height="52dp"
+                  android:layout_gravity="center"
+                  android:gravity="center"
+                  android:orientation="vertical"
+                  android:layoutDirection="ltr"
+                  android:paddingHorizontal="6dp"
+                  android:paddingVertical="2dp">
+
+                  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+                      <TextView android:id="@+id/lm_t1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:text="05:16" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />
+                      <TextView android:id="@+id/lm_d1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=" • " android:textColor="#FFFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />
+                      <TextView android:id="@+id/lm_l1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:text="الفجر" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+                  </LinearLayout>
+
+                  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+                      <TextView android:id="@+id/lm_t2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:text="06:49" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />
+                      <TextView android:id="@+id/lm_d2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=" • " android:textColor="#FFFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />
+                      <TextView android:id="@+id/lm_l2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:text="الشروق" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+                  </LinearLayout>
+
+                  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+                      <TextView android:id="@+id/lm_t3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:text="11:55" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />
+                      <TextView android:id="@+id/lm_d3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=" • " android:textColor="#FFFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />
+                      <TextView android:id="@+id/lm_l3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:text="الظهر" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+                  </LinearLayout>
+              </LinearLayout>
+
+              <ImageView
+                  android:id="@+id/lock_prayer_morning_img"
+                  android:layout_width="116dp"
+                  android:layout_height="52dp"
+                  android:layout_gravity="center"
+                  android:adjustViewBounds="true"
+                  android:background="@android:color/transparent"
+                  android:contentDescription="@string/lock_prayer_morning_label"
+                  android:scaleType="fitCenter"
+                  android:visibility="gone" />
           </FrameLayout>
           EOF
 
           cat << 'EOF' > app/src/main/res/layout/widget_lock_prayer_evening.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/lock_prayer_evening_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent" android:clipChildren="false" android:clipToPadding="false">
-              <ImageView android:id="@+id/lock_prayer_evening_img" android:layout_width="116dp" android:layout_height="52dp" android:layout_gravity="center" android:adjustViewBounds="true" android:background="@android:color/transparent" android:contentDescription="@string/lock_prayer_evening_label" android:scaleType="fitCenter" />
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/lock_prayer_evening_root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="@android:color/transparent"
+              android:clipChildren="false"
+              android:clipToPadding="false">
+
+              <LinearLayout
+                  android:id="@+id/lock_evening_text_group"
+                  android:layout_width="116dp"
+                  android:layout_height="52dp"
+                  android:layout_gravity="center"
+                  android:gravity="center"
+                  android:orientation="vertical"
+                  android:layoutDirection="ltr"
+                  android:paddingHorizontal="6dp"
+                  android:paddingVertical="2dp">
+
+                  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+                      <TextView android:id="@+id/le_t1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:text="14:43" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />
+                      <TextView android:id="@+id/le_d1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=" • " android:textColor="#FFFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />
+                      <TextView android:id="@+id/le_l1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:text="العصر" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+                  </LinearLayout>
+
+                  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+                      <TextView android:id="@+id/le_t2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:text="17:02" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />
+                      <TextView android:id="@+id/le_d2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=" • " android:textColor="#FFFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />
+                      <TextView android:id="@+id/le_l2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:text="المغرب" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+                  </LinearLayout>
+
+                  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+                      <TextView android:id="@+id/le_t3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:text="18:25" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />
+                      <TextView android:id="@+id/le_d3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=" • " android:textColor="#FFFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />
+                      <TextView android:id="@+id/le_l3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:text="العشاء" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+                  </LinearLayout>
+              </LinearLayout>
+
+              <ImageView
+                  android:id="@+id/lock_prayer_evening_img"
+                  android:layout_width="116dp"
+                  android:layout_height="52dp"
+                  android:layout_gravity="center"
+                  android:adjustViewBounds="true"
+                  android:background="@android:color/transparent"
+                  android:contentDescription="@string/lock_prayer_evening_label"
+                  android:scaleType="fitCenter"
+                  android:visibility="gone" />
           </FrameLayout>
           EOF
 
