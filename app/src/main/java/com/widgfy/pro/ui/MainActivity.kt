@@ -92,6 +92,8 @@ private fun WidgfyProRoot(resumeTick: Int, requestedPage: String?, onConsumePage
     val context = LocalContext.current
     var activeTab by remember { mutableIntStateOf(2) }
     var subPage by remember { mutableStateOf(SettingsSubPage.NONE) }
+    var editingKind by remember { mutableStateOf<HomeWidgetKind?>(null) }
+    var editorSavedTick by remember { mutableIntStateOf(0) }
     var isArabic by remember { mutableStateOf(WidgfyPrefs.isArabic(context)) }
     var isDark by remember { mutableStateOf(WidgfyPrefs.isDark(context)) }
     var use24h by remember { mutableStateOf(WidgfyPrefs.isUse24h(context)) }
@@ -99,7 +101,9 @@ private fun WidgfyProRoot(resumeTick: Int, requestedPage: String?, onConsumePage
     LaunchedEffect(requestedPage) {
         if (requestedPage == "lock_settings") { activeTab = 0; subPage = SettingsSubPage.LOCK_WIDGETS; onConsumePage() }
     }
-    BackHandler(enabled = subPage != SettingsSubPage.NONE) { subPage = SettingsSubPage.NONE }
+    BackHandler(enabled = editingKind != null || subPage != SettingsSubPage.NONE) {
+        if (editingKind != null) editingKind = null else subPage = SettingsSubPage.NONE
+    }
 
     val view = LocalView.current
     if (!view.isInEditMode) SideEffect {
@@ -132,10 +136,20 @@ private fun WidgfyProRoot(resumeTick: Int, requestedPage: String?, onConsumePage
                                 onOpenSub = { subPage = it }
                             )
                             1 -> EmptyWallpapersTab(p, isArabic)
-                            else -> HomeWidgetsGridTab(p, isArabic, use24h, resumeTick)
+                            else -> HomeWidgetsGridTab(p, isArabic, use24h, resumeTick + editorSavedTick) { editingKind = it }
                         }
                     }
                     FloatingGlassNavBar(activeTab, isArabic, p, { activeTab = it }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp))
+                }
+
+                editingKind?.let { kind ->
+                    WidgetEditorSheet(
+                        kind = kind,
+                        p = p,
+                        isArabic = isArabic,
+                        onDismiss = { editingKind = null },
+                        onSaved = { editingKind = null; editorSavedTick++ }
+                    )
                 }
             }
         }
@@ -143,13 +157,17 @@ private fun WidgfyProRoot(resumeTick: Int, requestedPage: String?, onConsumePage
 }
 
 @Composable
-private fun HomeWidgetsGridTab(p: GlassPalette, isArabic: Boolean, use24h: Boolean, refreshTick: Int) {
+private fun HomeWidgetsGridTab(p: GlassPalette, isArabic: Boolean, use24h: Boolean, refreshTick: Int, onEditWidget: (HomeWidgetKind) -> Unit) {
     val context = LocalContext.current
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { nowMs = System.currentTimeMillis(); delay(5000L) } }
-    val now = Date(nowMs)
-    val tStr = SimpleDateFormat(if (use24h) "HH:mm" else "hh:mm", Locale.ENGLISH).format(now)
-    val dStr = SimpleDateFormat("EEE, d MMM", Locale.ENGLISH).format(now)
+    val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
+    val fmt = SimpleDateFormat(if (use24h) "HH:mm" else "hh:mm", Locale.ENGLISH)
+    val tStr = fmt.format(cal.time)
+    val prevStr = fmt.format((cal.clone() as Calendar).apply { add(Calendar.MINUTE, -1) }.time)
+    val nextStr = fmt.format((cal.clone() as Calendar).apply { add(Calendar.MINUTE, 1) }.time)
+    val dStr = SimpleDateFormat("EEE, MMM d", Locale.ENGLISH).format(cal.time)
+
     val cards = listOf(
         Triple(HomeWidgetKind.CLOCK, GlassClockWidgetProvider::class.java, 1),
         Triple(HomeWidgetKind.ROLLER, TimeRollWidgetProvider::class.java, 2),
@@ -169,14 +187,23 @@ private fun HomeWidgetsGridTab(p: GlassPalette, isArabic: Boolean, use24h: Boole
                     val (kind, cls, num) = cards[idx]
                     val st = remember(refreshTick, kind) { WidgfyPrefs.getHomeStyle(context, kind) }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        GlassCard(p, Modifier.fillMaxWidth().height(142.dp).clickable { context.startActivity(Intent(context, WidgetConfigActivity::class.java).putExtra(WidgetConfigActivity.EXTRA_WIDGET_KIND, kind.id)) }, radius = 24) {
+                        GlassCard(p, Modifier.fillMaxWidth().height(148.dp).clickable { onEditWidget(kind) }, radius = 24) {
                             Box(Modifier.fillMaxSize().padding(12.dp), Alignment.Center) {
                                 val tintC = Color(st.tintColor); val textC = Color(st.textColor); val shape = RoundedCornerShape(st.cornerRadiusDp.coerceAtMost(24f).dp)
-                                Box(Modifier.fillMaxWidth().height(if (kind == HomeWidgetKind.PILL) 56.dp else if (kind == HomeWidgetKind.MINI) 76.dp else 96.dp).widthIn(max = if (kind == HomeWidgetKind.MINI) 76.dp else 150.dp).clip(shape).background(tintC.copy(alpha = st.glassOpacity)).border(1.dp, Color.White.copy(alpha = st.borderOpacity), shape).padding(6.dp), Alignment.Center) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        if (kind == HomeWidgetKind.CLOCK) Text(dStr, color = textC.copy(alpha = 0.8f), fontSize = 9.5.sp)
-                                        Text(tStr, color = textC, fontSize = when (kind) { HomeWidgetKind.CLOCK -> 26.sp; HomeWidgetKind.ROLLER -> 24.sp; HomeWidgetKind.PILL -> 16.sp; HomeWidgetKind.MINI -> 14.sp }, fontWeight = FontWeight.Bold)
-                                        if (kind == HomeWidgetKind.PILL || kind == HomeWidgetKind.MINI) Text(dStr, color = textC.copy(alpha = 0.8f), fontSize = 9.sp)
+                                Box(Modifier.fillMaxWidth().height(if (kind == HomeWidgetKind.PILL) 56.dp else if (kind == HomeWidgetKind.MINI) 78.dp else 108.dp).widthIn(max = if (kind == HomeWidgetKind.MINI) 78.dp else 150.dp).clip(shape).background(tintC.copy(alpha = st.glassOpacity)).border(1.dp, Color.White.copy(alpha = st.glassEdgeGlow.coerceAtLeast(0.15f)), shape).padding(6.dp), Alignment.Center) {
+                                    if (kind == HomeWidgetKind.ROLLER) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text("Time", color = textC.copy(alpha = 0.65f), fontSize = 8.sp)
+                                            Text(prevStr, color = textC.copy(alpha = 0.45f), fontSize = 12.sp)
+                                            Text(tStr, color = textC, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                            Text(nextStr, color = textC.copy(alpha = 0.45f), fontSize = 12.sp)
+                                        }
+                                    } else {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            if (kind == HomeWidgetKind.CLOCK) Text(dStr, color = textC.copy(alpha = 0.8f), fontSize = 9.5.sp)
+                                            Text(tStr, color = textC, fontSize = when (kind) { HomeWidgetKind.CLOCK -> 26.sp; HomeWidgetKind.PILL -> 16.sp; else -> 14.sp }, fontWeight = FontWeight.Bold)
+                                            if (kind == HomeWidgetKind.PILL || kind == HomeWidgetKind.MINI) Text(dStr, color = textC.copy(alpha = 0.8f), fontSize = 9.sp)
+                                        }
                                     }
                                 }
                             }
@@ -404,6 +431,7 @@ private fun PermItem(p: GlassPalette, title: String, granted: Boolean, isArabic:
 @Composable
 private fun LockWidgetsSettingsPage(p: GlassPalette, isArabic: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
+    var followClock by remember { mutableStateOf(WidgfyPrefs.isLockFollowClockColor(context)) }
     var textSize by remember { mutableFloatStateOf(WidgfyPrefs.getLockTextSizeSp(context)) }
     var lineGap by remember { mutableFloatStateOf(WidgfyPrefs.getLockLineGapDp(context)) }
     var dotGap by remember { mutableFloatStateOf(WidgfyPrefs.getLockDotGapDp(context)) }
@@ -435,6 +463,25 @@ private fun LockWidgetsSettingsPage(p: GlassPalette, isArabic: Boolean, onBack: 
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(18.dp)) {
         GlassSubHeader(p, if (isArabic) "إعدادات ويدجت القفل" else "Lock Widget Settings", onBack)
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(GLASS_PRIMARY.copy(alpha = if (followClock) 0.18f else 0.07f))
+                .border(1.dp, if (followClock) GLASS_PRIMARY.copy(alpha = 0.65f) else p.chipBorder, RoundedCornerShape(22.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (isArabic) "تغيير اللون تلقائياً مع ساعة القفل" else "Sync Color with Lock Clock", color = p.textMain, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                    Text(if (isArabic) "يتبع لون الساعة تلقائياً في One UI (بدون خط خارجي)" else "Adapts automatically to One UI clock color", color = p.textSub, fontSize = 11.5.sp)
+                }
+                Switch(checked = followClock, onCheckedChange = { followClock = it; WidgfyPrefs.setLockFollowClockColor(context, it); commitUpdate() })
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
         GlassCard(p, Modifier.fillMaxWidth(), radius = 24) {
             Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (isArabic) "معاينة مباشرة (نص شفاف — الشيب من One UI)" else "Live transparent preview", color = p.textSub, fontSize = 12.sp)
@@ -453,8 +500,10 @@ private fun LockWidgetsSettingsPage(p: GlassPalette, isArabic: Boolean, onBack: 
                 GlassStepperSlider(p, if (isArabic) "المسافة حول النقطة" else "Dot Spacing", String.format(Locale.ENGLISH, "%.1f dp", dotGap), dotGap, 2f..12f, 0.5f) { dotGap = it; WidgfyPrefs.setLockDotGapDp(context, it); commitUpdate() }
                 RowDivider(p)
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(if (isArabic) "إظهار النقطة الفاصلة ( • )" else "Show Bullet Dot", color = p.textMain, fontSize = 14.sp); Switch(checked = dotOn, onCheckedChange = { dotOn = it; WidgfyPrefs.setLockDotEnabled(context, it); commitUpdate() }) }
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(if (isArabic) "ظل خفيف للنص" else "Text Shadow", color = p.textMain, fontSize = 14.sp); Switch(checked = shadowOn, onCheckedChange = { shadowOn = it; WidgfyPrefs.setLockShadow(context, it); commitUpdate() }) }
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(if (isArabic) "أرقام عربية (٠٤:٣٥)" else "Arabic Digits", color = p.textMain, fontSize = 14.sp); Switch(checked = arDigits, onCheckedChange = { arDigits = it; WidgfyPrefs.setArabicDigits(context, it); commitUpdate() }) }
+                if (!followClock) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(if (isArabic) "ظل خفيف للنص" else "Text Shadow", color = p.textMain, fontSize = 14.sp); Switch(checked = shadowOn, onCheckedChange = { shadowOn = it; WidgfyPrefs.setLockShadow(context, it); commitUpdate() }) }
+                }
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -475,13 +524,15 @@ private fun LockWidgetsSettingsPage(p: GlassPalette, isArabic: Boolean, onBack: 
                 OutlinedButton(onClick = { fontPicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                     Text(if (customFontName.isNotEmpty()) "${if (isArabic) "تغيير الخط المخصص:" else "Custom font:"} $customFontName" else if (isArabic) "استيراد ملف خط (.ttf / .otf)" else "Import font (.ttf / .otf)", color = p.textMain, fontSize = 12.5.sp)
                 }
-                Spacer(Modifier.height(14.dp))
-                Text(if (isArabic) "لون النص" else "Text Color", color = p.textMain, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(0xFFFFFFFF.toInt(), 0xFFD8E0EC.toInt(), 0xFFF5D89B.toInt(), 0xFF9ED4FF.toInt()).forEach { c ->
-                        val sel = textColor == c
-                        Box(Modifier.size(34.dp).clip(CircleShape).background(Color(c)).border(if (sel) 2.5.dp else 1.dp, if (sel) GLASS_PRIMARY else p.chipBorder, CircleShape).clickable { textColor = c; WidgfyPrefs.setLockTextColor(context, c); commitUpdate() })
+                if (!followClock) {
+                    Spacer(Modifier.height(14.dp))
+                    Text(if (isArabic) "لون النص اليدوي" else "Manual Text Color", color = p.textMain, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        WidgfyPrefs.TEXT_SWATCHES.forEach { c ->
+                            val sel = textColor == c
+                            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(c)).border(if (sel) 2.5.dp else 1.dp, if (sel) GLASS_PRIMARY else p.chipBorder, CircleShape).clickable { textColor = c; WidgfyPrefs.setLockTextColor(context, c); commitUpdate() })
+                        }
                     }
                 }
             }
