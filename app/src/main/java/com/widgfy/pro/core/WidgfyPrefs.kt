@@ -25,6 +25,19 @@ enum class WidgetTapAction(val id: String, val labelAr: String, val labelEn: Str
     NONE("none", "بدون إجراء", "No Action")
 }
 
+enum class LockShortcutKind(val id: String, val labelAr: String, val labelEn: String) {
+    GEMINI("gemini", "Gemini", "Gemini"),
+    LENS("lens", "عدسة Google", "Google Lens"),
+    GOOGLE("google", "بحث Google", "Google"),
+    CHROME("chrome", "Chrome", "Chrome"),
+    MAPS("maps", "الخرائط", "Maps"),
+    MUSIC("music", "الموسيقى", "Music"),
+    INSTAGRAM("instagram", "Instagram", "Instagram"),
+    TIKTOK("tiktok", "TikTok", "TikTok"),
+    CAMERA("camera", "الكاميرا", "Camera"),
+    SETTINGS("settings", "Widgfy Pro", "Widgfy Pro")
+}
+
 data class HomeWidgetStyle(
     val themePreset: String = WidgetThemePreset.GLASS_DARK.id,
     val motionGlassEdge: Boolean = true,
@@ -90,7 +103,7 @@ object WidgfyPrefs {
     fun getHijriOffset(c: Context) = p(c).getInt("hijri_offset", 0).coerceIn(-2, 2)
     fun setHijriOffset(c: Context, v: Int) = p(c).edit().putInt("hijri_offset", v.coerceIn(-2, 2)).apply()
 
-    // Lock Screen Prayer Widgets
+    // Lock Screen Widgets
     fun isLockFollowClockColor(c: Context) = p(c).getBoolean("lock_follow_clock", true)
     fun setLockFollowClockColor(c: Context, v: Boolean) = p(c).edit().putBoolean("lock_follow_clock", v).apply()
     fun isArabicDigits(c: Context) = p(c).getBoolean("lock_ar_digits", false)
@@ -112,6 +125,15 @@ object WidgfyPrefs {
     fun getLockTextColor(c: Context) = p(c).getInt("lock_color", 0xFFFFFFFF.toInt())
     fun setLockTextColor(c: Context, v: Int) = p(c).edit().putInt("lock_color", v).apply()
 
+    // Quick Shortcuts (slot 1 & slot 2)
+    fun getLockShortcut(c: Context, slot: Int): LockShortcutKind {
+        val def = if (slot == 1) LockShortcutKind.GEMINI.id else LockShortcutKind.LENS.id
+        val id = p(c).getString("lock_shortcut_$slot", def) ?: def
+        return LockShortcutKind.values().firstOrNull { it.id == id } ?: LockShortcutKind.GEMINI
+    }
+    fun setLockShortcut(c: Context, slot: Int, kind: LockShortcutKind) =
+        p(c).edit().putString("lock_shortcut_$slot", kind.id).apply()
+
     // Home Widget Style (per widget kind)
     fun getHomeStyle(c: Context, kind: HomeWidgetKind): HomeWidgetStyle {
         val k = "hw_${kind.id}_"
@@ -132,33 +154,20 @@ object WidgfyPrefs {
     fun saveHomeStyle(c: Context, kind: HomeWidgetKind, st: HomeWidgetStyle) {
         val k = "hw_${kind.id}_"
         p(c).edit()
-            .putString("${k}preset", st.themePreset)
-            .putBoolean("${k}motion", st.motionGlassEdge)
-            .putFloat("${k}glow", st.glassEdgeGlow.coerceIn(0f, 1f))
-            .putFloat("${k}sz", st.textSizeSp)
-            .putFloat("${k}op", st.glassOpacity.coerceIn(0f, 1f))
-            .putFloat("${k}rad", st.cornerRadiusDp.coerceIn(4f, 38f))
-            .putInt("${k}tc", st.textColor)
-            .putInt("${k}bg", st.tintColor)
-            .putString("${k}font", st.fontChoice)
-            .putString("${k}tap", st.tapAction)
-            .apply()
+            .putString("${k}preset", st.themePreset).putBoolean("${k}motion", st.motionGlassEdge)
+            .putFloat("${k}glow", st.glassEdgeGlow.coerceIn(0f, 1f)).putFloat("${k}sz", st.textSizeSp)
+            .putFloat("${k}op", st.glassOpacity.coerceIn(0f, 1f)).putFloat("${k}rad", st.cornerRadiusDp.coerceIn(4f, 38f))
+            .putInt("${k}tc", st.textColor).putInt("${k}bg", st.tintColor)
+            .putString("${k}font", st.fontChoice).putString("${k}tap", st.tapAction).apply()
     }
 
-    // Copy / Paste Style Clipboard
     fun copyStyleToClipboard(c: Context, st: HomeWidgetStyle) {
         p(c).edit()
-            .putBoolean("clip_has", true)
-            .putString("clip_preset", st.themePreset)
-            .putBoolean("clip_motion", st.motionGlassEdge)
-            .putFloat("clip_glow", st.glassEdgeGlow)
-            .putFloat("clip_op", st.glassOpacity)
-            .putFloat("clip_rad", st.cornerRadiusDp)
-            .putInt("clip_tc", st.textColor)
-            .putInt("clip_bg", st.tintColor)
-            .putString("clip_font", st.fontChoice)
-            .putString("clip_tap", st.tapAction)
-            .apply()
+            .putBoolean("clip_has", true).putString("clip_preset", st.themePreset)
+            .putBoolean("clip_motion", st.motionGlassEdge).putFloat("clip_glow", st.glassEdgeGlow)
+            .putFloat("clip_op", st.glassOpacity).putFloat("clip_rad", st.cornerRadiusDp)
+            .putInt("clip_tc", st.textColor).putInt("clip_bg", st.tintColor)
+            .putString("clip_font", st.fontChoice).putString("clip_tap", st.tapAction).apply()
     }
 
     fun pasteStyleFromClipboard(c: Context, current: HomeWidgetStyle): HomeWidgetStyle? {
