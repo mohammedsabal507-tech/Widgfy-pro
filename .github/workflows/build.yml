@@ -24,6 +24,8 @@ jobs:
             "app/src/main/java/com/widgfy/pro/ui/WidgetEditorSheet.kt" \
             "app/src/main/java/com/widgfy/pro/ui/WidgetConfigActivity.kt" \
             "app/src/main/java/com/widgfy/pro/ui/MainActivity.kt"
+            "app/src/main/java/com/widgfy/pro/lock/LockBatch1Widgets.kt" \
+
           do
             if [ ! -f "$f" ]; then
               echo "ERROR: Missing Kotlin file: $f"
