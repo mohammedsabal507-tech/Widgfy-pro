@@ -1,0 +1,9 @@
+    <string name="lock_next_prayer_bar_label">الصلاة القادمة (شريط)</string>
+    <string name="lock_next_prayer_gauge_label">الصلاة القادمة (قوس)</string>
+    <string name="lock_next3_prayers_label">الـ 3 صلوات القادمة</string>
+    <string name="lock_hijri_text_label">التاريخ الهجري (رجب)</string>
+    <string name="lock_hijri_digital_label">التاريخ الهجري (رقمي)</string>
+    <string name="lock_greg_ar_label">الميلادي بالعربي</string>
+    <string name="lock_mini_cal_label">التقويم المصغّر</string>
+    <string name="lock_bat_bar_label">البطارية (شريط)</string>
+    <string name="lock_bat_ring_label">البطارية (حلقة)</string>
