@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.*
 import android.os.Build
+import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import com.widgfy.pro.R
 import com.widgfy.pro.core.PrayerCalculator
@@ -18,18 +20,31 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 object LockPrayerRenderer {
+    fun shouldUseNativeClockColor(context: Context): Boolean {
+        val follow = WidgfyPrefs.isLockFollowClockColor(context)
+        val isCustomFont = WidgfyPrefs.getFontChoice(context) == "custom" && WidgfyPrefs.customFontFile(context).exists()
+        return follow && !isCustomFont
+    }
+
     fun render(context: Context, rows: List<Pair<String, String>>): Bitmap {
         val scale = context.resources.displayMetrics.density.coerceIn(2.5f, 3.25f)
         val w = (116f * scale).toInt().coerceAtLeast(1); val h = (52f * scale).toInt().coerceAtLeast(1)
         val padH = 4f * scale; val padV = 2.5f * scale
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); bmp.eraseColor(Color.TRANSPARENT)
         val canvas = Canvas(bmp)
-        val tf = WidgfyPrefs.loadTypeface(context); val col = WidgfyPrefs.getLockTextColor(context)
-        val sh = WidgfyPrefs.isLockShadow(context); val dotOn = WidgfyPrefs.isLockDotEnabled(context)
+        val followClock = WidgfyPrefs.isLockFollowClockColor(context)
+        val tf = WidgfyPrefs.loadTypeface(context)
+        val col = if (followClock) Color.WHITE else WidgfyPrefs.getLockTextColor(context)
+        val sh = !followClock && WidgfyPrefs.isLockShadow(context)
+        val dotOn = WidgfyPrefs.isLockDotEnabled(context)
+
         val lp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = tf; color = col; textAlign = Paint.Align.RIGHT; if (sh) setShadowLayer(1.6f * scale, 0f, 0.8f * scale, 0x99000000.toInt()) }
         val tp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = tf; color = col; textAlign = Paint.Align.RIGHT; fontFeatureSettings = "tnum"; if (sh) setShadowLayer(1.6f * scale, 0f, 0.8f * scale, 0x99000000.toInt()) }
-        val dp = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; color = col; alpha = (Color.alpha(col) * 0.9f).toInt().coerceIn(0, 255); textAlign = Paint.Align.CENTER; if (sh) setShadowLayer(1.2f * scale, 0f, 0.6f * scale, 0x80000000.toInt()) }
-        var tPx = WidgfyPrefs.getLockTextSizeSp(context) * scale; var lGap = WidgfyPrefs.getLockLineGapDp(context) * scale; var dGap = WidgfyPrefs.getLockDotGapDp(context) * scale
+        val dp = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; color = col; alpha = if (followClock) 255 else (Color.alpha(col) * 0.9f).toInt().coerceIn(0, 255); textAlign = Paint.Align.CENTER; if (sh) setShadowLayer(1.2f * scale, 0f, 0.6f * scale, 0x80000000.toInt()) }
+
+        var tPx = WidgfyPrefs.getLockTextSizeSp(context) * scale
+        var lGap = WidgfyPrefs.getLockLineGapDp(context) * scale
+        var dGap = WidgfyPrefs.getLockDotGapDp(context) * scale
         val dot = "\u2022"; val availW = (w - padH * 2f).coerceAtLeast(1f); val availH = (h - padV * 2f).coerceAtLeast(1f)
         for (s in 0..16) {
             lp.textSize = tPx; tp.textSize = tPx; dp.textSize = tPx * 0.85f
@@ -99,8 +114,36 @@ class PrayerMorningLockWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) { updateWidgets(c, m, ids); LockPrayerScheduler.scheduleNextMidnight(c) }
     companion object {
         fun updateWidgets(c: Context, m: AppWidgetManager, ids: IntArray) {
-            val bmp = LockPrayerRenderer.render(c, LockPrayerRenderer.morningRows(c)); val click = LockPrayerScheduler.openLockSettingsPi(c, 8102)
-            ids.forEach { id -> val v = RemoteViews(c.packageName, R.layout.widget_lock_prayer_morning); v.setImageViewBitmap(R.id.lock_prayer_morning_img, bmp); v.setOnClickPendingIntent(R.id.lock_prayer_morning_root, click); m.updateAppWidget(id, v) }
+            val rows = LockPrayerRenderer.morningRows(c)
+            val click = LockPrayerScheduler.openLockSettingsPi(c, 8102)
+            val useNative = LockPrayerRenderer.shouldUseNativeClockColor(c)
+            val textSp = WidgfyPrefs.getLockTextSizeSp(c).coerceIn(9f, 13.5f)
+            val dotVis = if (WidgfyPrefs.isLockDotEnabled(c)) View.VISIBLE else View.GONE
+            val bmp = if (!useNative) LockPrayerRenderer.render(c, rows) else null
+
+            ids.forEach { id ->
+                val v = RemoteViews(c.packageName, R.layout.widget_lock_prayer_morning)
+                if (useNative) {
+                    v.setViewVisibility(R.id.lock_morning_text_group, View.VISIBLE)
+                    v.setViewVisibility(R.id.lock_prayer_morning_img, View.GONE)
+                    val tIds = intArrayOf(R.id.lm_t1, R.id.lm_t2, R.id.lm_t3)
+                    val lIds = intArrayOf(R.id.lm_l1, R.id.lm_l2, R.id.lm_l3)
+                    val dIds = intArrayOf(R.id.lm_d1, R.id.lm_d2, R.id.lm_d3)
+                    for (i in 0..2) {
+                        v.setTextViewText(tIds[i], rows[i].second)
+                        v.setTextViewText(lIds[i], rows[i].first)
+                        v.setTextViewTextSize(tIds[i], TypedValue.COMPLEX_UNIT_SP, textSp)
+                        v.setTextViewTextSize(lIds[i], TypedValue.COMPLEX_UNIT_SP, textSp)
+                        v.setViewVisibility(dIds[i], dotVis)
+                    }
+                } else {
+                    v.setViewVisibility(R.id.lock_morning_text_group, View.GONE)
+                    v.setViewVisibility(R.id.lock_prayer_morning_img, View.VISIBLE)
+                    if (bmp != null) v.setImageViewBitmap(R.id.lock_prayer_morning_img, bmp)
+                }
+                v.setOnClickPendingIntent(R.id.lock_prayer_morning_root, click)
+                m.updateAppWidget(id, v)
+            }
         }
     }
 }
@@ -110,8 +153,36 @@ class PrayerEveningLockWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) { updateWidgets(c, m, ids); LockPrayerScheduler.scheduleNextMidnight(c) }
     companion object {
         fun updateWidgets(c: Context, m: AppWidgetManager, ids: IntArray) {
-            val bmp = LockPrayerRenderer.render(c, LockPrayerRenderer.eveningRows(c)); val click = LockPrayerScheduler.openLockSettingsPi(c, 8103)
-            ids.forEach { id -> val v = RemoteViews(c.packageName, R.layout.widget_lock_prayer_evening); v.setImageViewBitmap(R.id.lock_prayer_evening_img, bmp); v.setOnClickPendingIntent(R.id.lock_prayer_evening_root, click); m.updateAppWidget(id, v) }
+            val rows = LockPrayerRenderer.eveningRows(c)
+            val click = LockPrayerScheduler.openLockSettingsPi(c, 8103)
+            val useNative = LockPrayerRenderer.shouldUseNativeClockColor(c)
+            val textSp = WidgfyPrefs.getLockTextSizeSp(c).coerceIn(9f, 13.5f)
+            val dotVis = if (WidgfyPrefs.isLockDotEnabled(c)) View.VISIBLE else View.GONE
+            val bmp = if (!useNative) LockPrayerRenderer.render(c, rows) else null
+
+            ids.forEach { id ->
+                val v = RemoteViews(c.packageName, R.layout.widget_lock_prayer_evening)
+                if (useNative) {
+                    v.setViewVisibility(R.id.lock_evening_text_group, View.VISIBLE)
+                    v.setViewVisibility(R.id.lock_prayer_evening_img, View.GONE)
+                    val tIds = intArrayOf(R.id.le_t1, R.id.le_t2, R.id.le_t3)
+                    val lIds = intArrayOf(R.id.le_l1, R.id.le_l2, R.id.le_l3)
+                    val dIds = intArrayOf(R.id.le_d1, R.id.le_d2, R.id.le_d3)
+                    for (i in 0..2) {
+                        v.setTextViewText(tIds[i], rows[i].second)
+                        v.setTextViewText(lIds[i], rows[i].first)
+                        v.setTextViewTextSize(tIds[i], TypedValue.COMPLEX_UNIT_SP, textSp)
+                        v.setTextViewTextSize(lIds[i], TypedValue.COMPLEX_UNIT_SP, textSp)
+                        v.setViewVisibility(dIds[i], dotVis)
+                    }
+                } else {
+                    v.setViewVisibility(R.id.lock_evening_text_group, View.GONE)
+                    v.setViewVisibility(R.id.lock_prayer_evening_img, View.VISIBLE)
+                    if (bmp != null) v.setImageViewBitmap(R.id.lock_prayer_evening_img, bmp)
+                }
+                v.setOnClickPendingIntent(R.id.lock_prayer_evening_root, click)
+                m.updateAppWidget(id, v)
+            }
         }
     }
 }
