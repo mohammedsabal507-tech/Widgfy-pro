@@ -81,8 +81,8 @@ jobs:
                       applicationId = "com.widgfy.pro"
                       minSdk = 26
                       targetSdk = 35
-                      versionCode = 3
-                      versionName = "1.2"
+                      versionCode = 4
+                      versionName = "1.3"
                   }
                   buildTypes { release { isMinifyEnabled = false } }
                   compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -151,42 +151,20 @@ jobs:
               </vector>
           """)
 
-          # Home Layouts
-          w("app/src/main/res/layout/widget_home_clock.xml", """
+          # Unified iOS-Square Home Widget Canvas Layout (fitCenter prevents rectangular stretching!)
+          w("app/src/main/res/layout/widget_home_canvas.xml", """
               <?xml version="1.0" encoding="utf-8"?>
-              <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hw_root" android:layout_width="match_parent" android:layout_height="match_parent">
-                  <ImageView android:id="@+id/hw_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
-                  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="12dp">
-                      <TextView android:id="@+id/hw_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sat, 26 Dec" android:textColor="#D8FFFFFF" android:textSize="13sp" android:maxLines="1" />
-                      <TextClock android:id="@+id/hw_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="hh:mm" android:format24Hour="HH:mm" android:textColor="#FFFFFF" android:textSize="42sp" android:textStyle="bold" android:maxLines="1" />
-                      <TextClock android:id="@+id/hw_period" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="a" android:format24Hour="'24H'" android:textColor="#38BDF8" android:textSize="12sp" android:maxLines="1" />
-                  </LinearLayout>
-              </FrameLayout>
-          """)
-          w("app/src/main/res/layout/widget_home_roller.xml", """
-              <?xml version="1.0" encoding="utf-8"?>
-              <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hw_root" android:layout_width="match_parent" android:layout_height="match_parent">
-                  <ImageView android:id="@+id/hw_roller_canvas" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
-              </FrameLayout>
-          """)
-          w("app/src/main/res/layout/widget_home_pill.xml", """
-              <?xml version="1.0" encoding="utf-8"?>
-              <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hw_root" android:layout_width="match_parent" android:layout_height="match_parent">
-                  <ImageView android:id="@+id/hw_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
-                  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="6dp">
-                      <TextClock android:id="@+id/hw_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="hh:mm a" android:format24Hour="HH:mm" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" android:maxLines="1" />
-                      <TextView android:id="@+id/hw_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sat, 26 Dec" android:textColor="#D6FFFFFF" android:textSize="11sp" android:maxLines="1" />
-                  </LinearLayout>
-              </FrameLayout>
-          """)
-          w("app/src/main/res/layout/widget_home_mini.xml", """
-              <?xml version="1.0" encoding="utf-8"?>
-              <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hw_root" android:layout_width="match_parent" android:layout_height="match_parent">
-                  <ImageView android:id="@+id/hw_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
-                  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="4dp">
-                      <TextClock android:id="@+id/hw_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="hh:mm" android:format24Hour="HH:mm" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" />
-                      <TextView android:id="@+id/hw_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="26 Dec" android:textColor="#38BDF8" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" />
-                  </LinearLayout>
+              <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+                  android:id="@+id/hw_root"
+                  android:layout_width="match_parent"
+                  android:layout_height="match_parent"
+                  android:background="@android:color/transparent">
+                  <ImageView
+                      android:id="@+id/hw_canvas"
+                      android:layout_width="match_parent"
+                      android:layout_height="match_parent"
+                      android:layout_gravity="center"
+                      android:scaleType="fitCenter" />
               </FrameLayout>
           """)
 
@@ -244,11 +222,12 @@ jobs:
               </FrameLayout>
           """)
 
+          # All 4 Home Widgets are true iOS 2x2 Squares (110dp x 110dp)
           HOME_WIDGETS = [
-              ("GlassClockWidgetProvider", "home_clock_info", "w_home_clock", "Widgfy Clock", "widget_home_clock", "180dp", "110dp", "3", "2", None),
-              ("TimeRollWidgetProvider", "home_roller_info", "w_home_roller", "Widgfy Time Roll", "widget_home_roller", "110dp", "110dp", "2", "2", "com.widgfy.pro.ACTION_TIME_ROLL_TICK"),
-              ("GlassPillWidgetProvider", "home_pill_info", "w_home_pill", "Widgfy Glass Pill", "widget_home_pill", "110dp", "48dp", "2", "1", None),
-              ("MiniGlassWidgetProvider", "home_mini_info", "w_home_mini", "Widgfy Mini", "widget_home_mini", "48dp", "48dp", "1", "1", None),
+              ("GlassClockWidgetProvider", "home_clock_info", "w_home_clock", "Widgfy Clock", "widget_home_canvas", "110dp", "110dp", "2", "2"),
+              ("TimeRollWidgetProvider", "home_roller_info", "w_home_roller", "Widgfy Time Roll", "widget_home_canvas", "110dp", "110dp", "2", "2"),
+              ("GlassPillWidgetProvider", "home_pill_info", "w_home_pill", "Widgfy Glass Pill", "widget_home_canvas", "110dp", "110dp", "2", "2"),
+              ("MiniGlassWidgetProvider", "home_mini_info", "w_home_mini", "Widgfy Mini", "widget_home_canvas", "110dp", "110dp", "2", "2"),
           ]
 
           LOCK_WIDGETS = [
@@ -279,15 +258,15 @@ jobs:
           strings = ['<?xml version="1.0" encoding="utf-8"?>', '<resources>', '    <string name="app_name">Widgfy Pro</string>']
           receivers = []
 
-          for cls, stem, skey, lbl, lay, mw, mh, cw, ch, extra in HOME_WIDGETS:
+          for cls, stem, skey, lbl, lay, mw, mh, cw, ch in HOME_WIDGETS:
               strings.append(f'    <string name="{skey}">{lbl}</string>')
-              w(f"app/src/main/res/xml/{stem}.xml", f'<?xml version="1.0" encoding="utf-8"?>\n<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="{mw}" android:minHeight="{mh}" android:targetCellWidth="{cw}" android:targetCellHeight="{ch}" android:updatePeriodMillis="1800000" android:initialLayout="@layout/{lay}" android:configure="com.widgfy.pro.ui.WidgetConfigActivity" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:widgetFeatures="reconfigurable|configuration_optional" />\n')
-              ex = f'\n                <action android:name="{extra}" />' if extra else ''
+              w(f"app/src/main/res/xml/{stem}.xml", f'<?xml version="1.0" encoding="utf-8"?>\n<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="{mw}" android:minHeight="{mh}" android:minResizeWidth="110dp" android:minResizeHeight="110dp" android:targetCellWidth="{cw}" android:targetCellHeight="{ch}" android:updatePeriodMillis="1800000" android:initialLayout="@layout/{lay}" android:configure="com.widgfy.pro.ui.WidgetConfigActivity" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:widgetFeatures="reconfigurable|configuration_optional" />\n')
               receivers.append(
                   f'        <receiver android:name=".home.{cls}" android:exported="true" android:label="@string/{skey}">\n'
                   f'            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
                   f'                <action android:name="android.intent.action.TIME_SET" />\n                <action android:name="android.intent.action.TIMEZONE_CHANGED" />\n'
-                  f'                <action android:name="android.intent.action.DATE_CHANGED" />\n                <action android:name="android.intent.action.BOOT_COMPLETED" />{ex}\n            </intent-filter>\n'
+                  f'                <action android:name="android.intent.action.DATE_CHANGED" />\n                <action android:name="android.intent.action.BOOT_COMPLETED" />\n'
+                  f'                <action android:name="com.widgfy.pro.ACTION_HOME_WIDGET_TICK" />\n            </intent-filter>\n'
                   f'            <meta-data android:name="android.appwidget.provider" android:resource="@xml/{stem}" />\n        </receiver>'
               )
 
@@ -330,7 +309,7 @@ jobs:
               '        <activity android:name=".lock.LockShortcutActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />\n'
               + "\n".join(receivers) + '\n    </application>\n</manifest>\n'
           )
-          print(f"Generated {len(HOME_WIDGETS)} home + {len(LOCK_WIDGETS)} lock widget definitions cleanly.")
+          print(f"Generated {len(HOME_WIDGETS)} square iOS home + {len(LOCK_WIDGETS)} lock widgets.")
           PYGEN
 
       - name: Setup Java 17
