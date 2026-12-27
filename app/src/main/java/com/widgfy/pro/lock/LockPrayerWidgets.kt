@@ -88,12 +88,15 @@ object LockPrayerRenderer {
 
 object LockPrayerScheduler {
     const val ACTION_REFRESH = "com.widgfy.pro.ACTION_REFRESH_LOCK_PRAYER"
-    fun refreshAll(context: Context) {
+    fun refreshAll(context: Context, forceWeather: Boolean = false) {
         val mgr = AppWidgetManager.getInstance(context)
         val mIds = mgr.getAppWidgetIds(ComponentName(context, PrayerMorningLockWidgetProvider::class.java))
         if (mIds.isNotEmpty()) PrayerMorningLockWidgetProvider.updateWidgets(context, mgr, mIds)
         val eIds = mgr.getAppWidgetIds(ComponentName(context, PrayerEveningLockWidgetProvider::class.java))
         if (eIds.isNotEmpty()) PrayerEveningLockWidgetProvider.updateWidgets(context, mgr, eIds)
+        LockBatch1Updater.refreshAll(context)
+        LockBatch2Updater.refreshAll(context, forceWeather)
+        LockBatch3Updater.refreshAll(context)
         scheduleNextMidnight(context)
     }
     fun scheduleNextMidnight(context: Context) {
@@ -120,29 +123,17 @@ class PrayerMorningLockWidgetProvider : AppWidgetProvider() {
             val textSp = WidgfyPrefs.getLockTextSizeSp(c).coerceIn(9f, 13.5f)
             val dotVis = if (WidgfyPrefs.isLockDotEnabled(c)) View.VISIBLE else View.GONE
             val bmp = if (!useNative) LockPrayerRenderer.render(c, rows) else null
-
             ids.forEach { id ->
                 val v = RemoteViews(c.packageName, R.layout.widget_lock_prayer_morning)
                 if (useNative) {
-                    v.setViewVisibility(R.id.lock_morning_text_group, View.VISIBLE)
-                    v.setViewVisibility(R.id.lock_prayer_morning_img, View.GONE)
-                    val tIds = intArrayOf(R.id.lm_t1, R.id.lm_t2, R.id.lm_t3)
-                    val lIds = intArrayOf(R.id.lm_l1, R.id.lm_l2, R.id.lm_l3)
-                    val dIds = intArrayOf(R.id.lm_d1, R.id.lm_d2, R.id.lm_d3)
-                    for (i in 0..2) {
-                        v.setTextViewText(tIds[i], rows[i].second)
-                        v.setTextViewText(lIds[i], rows[i].first)
-                        v.setTextViewTextSize(tIds[i], TypedValue.COMPLEX_UNIT_SP, textSp)
-                        v.setTextViewTextSize(lIds[i], TypedValue.COMPLEX_UNIT_SP, textSp)
-                        v.setViewVisibility(dIds[i], dotVis)
-                    }
+                    v.setViewVisibility(R.id.lock_morning_text_group, View.VISIBLE); v.setViewVisibility(R.id.lock_prayer_morning_img, View.GONE)
+                    val tIds = intArrayOf(R.id.lm_t1, R.id.lm_t2, R.id.lm_t3); val lIds = intArrayOf(R.id.lm_l1, R.id.lm_l2, R.id.lm_l3); val dIds = intArrayOf(R.id.lm_d1, R.id.lm_d2, R.id.lm_d3)
+                    for (i in 0..2) { v.setTextViewText(tIds[i], rows[i].second); v.setTextViewText(lIds[i], rows[i].first); v.setTextViewTextSize(tIds[i], TypedValue.COMPLEX_UNIT_SP, textSp); v.setTextViewTextSize(lIds[i], TypedValue.COMPLEX_UNIT_SP, textSp); v.setViewVisibility(dIds[i], dotVis) }
                 } else {
-                    v.setViewVisibility(R.id.lock_morning_text_group, View.GONE)
-                    v.setViewVisibility(R.id.lock_prayer_morning_img, View.VISIBLE)
+                    v.setViewVisibility(R.id.lock_morning_text_group, View.GONE); v.setViewVisibility(R.id.lock_prayer_morning_img, View.VISIBLE)
                     if (bmp != null) v.setImageViewBitmap(R.id.lock_prayer_morning_img, bmp)
                 }
-                v.setOnClickPendingIntent(R.id.lock_prayer_morning_root, click)
-                m.updateAppWidget(id, v)
+                v.setOnClickPendingIntent(R.id.lock_prayer_morning_root, click); m.updateAppWidget(id, v)
             }
         }
     }
@@ -159,29 +150,17 @@ class PrayerEveningLockWidgetProvider : AppWidgetProvider() {
             val textSp = WidgfyPrefs.getLockTextSizeSp(c).coerceIn(9f, 13.5f)
             val dotVis = if (WidgfyPrefs.isLockDotEnabled(c)) View.VISIBLE else View.GONE
             val bmp = if (!useNative) LockPrayerRenderer.render(c, rows) else null
-
             ids.forEach { id ->
                 val v = RemoteViews(c.packageName, R.layout.widget_lock_prayer_evening)
                 if (useNative) {
-                    v.setViewVisibility(R.id.lock_evening_text_group, View.VISIBLE)
-                    v.setViewVisibility(R.id.lock_prayer_evening_img, View.GONE)
-                    val tIds = intArrayOf(R.id.le_t1, R.id.le_t2, R.id.le_t3)
-                    val lIds = intArrayOf(R.id.le_l1, R.id.le_l2, R.id.le_l3)
-                    val dIds = intArrayOf(R.id.le_d1, R.id.le_d2, R.id.le_d3)
-                    for (i in 0..2) {
-                        v.setTextViewText(tIds[i], rows[i].second)
-                        v.setTextViewText(lIds[i], rows[i].first)
-                        v.setTextViewTextSize(tIds[i], TypedValue.COMPLEX_UNIT_SP, textSp)
-                        v.setTextViewTextSize(lIds[i], TypedValue.COMPLEX_UNIT_SP, textSp)
-                        v.setViewVisibility(dIds[i], dotVis)
-                    }
+                    v.setViewVisibility(R.id.lock_evening_text_group, View.VISIBLE); v.setViewVisibility(R.id.lock_prayer_evening_img, View.GONE)
+                    val tIds = intArrayOf(R.id.le_t1, R.id.le_t2, R.id.le_t3); val lIds = intArrayOf(R.id.le_l1, R.id.le_l2, R.id.le_l3); val dIds = intArrayOf(R.id.le_d1, R.id.le_d2, R.id.le_d3)
+                    for (i in 0..2) { v.setTextViewText(tIds[i], rows[i].second); v.setTextViewText(lIds[i], rows[i].first); v.setTextViewTextSize(tIds[i], TypedValue.COMPLEX_UNIT_SP, textSp); v.setTextViewTextSize(lIds[i], TypedValue.COMPLEX_UNIT_SP, textSp); v.setViewVisibility(dIds[i], dotVis) }
                 } else {
-                    v.setViewVisibility(R.id.lock_evening_text_group, View.GONE)
-                    v.setViewVisibility(R.id.lock_prayer_evening_img, View.VISIBLE)
+                    v.setViewVisibility(R.id.lock_evening_text_group, View.GONE); v.setViewVisibility(R.id.lock_prayer_evening_img, View.VISIBLE)
                     if (bmp != null) v.setImageViewBitmap(R.id.lock_prayer_evening_img, bmp)
                 }
-                v.setOnClickPendingIntent(R.id.lock_prayer_evening_root, click)
-                m.updateAppWidget(id, v)
+                v.setOnClickPendingIntent(R.id.lock_prayer_evening_root, click); m.updateAppWidget(id, v)
             }
         }
     }
