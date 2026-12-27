@@ -20,461 +20,318 @@ jobs:
             "app/src/main/java/com/widgfy/pro/core/PrayerCalculator.kt" \
             "app/src/main/java/com/widgfy/pro/home/HomeWidgetProviders.kt" \
             "app/src/main/java/com/widgfy/pro/lock/LockPrayerWidgets.kt" \
+            "app/src/main/java/com/widgfy/pro/lock/LockBatch1Widgets.kt" \
+            "app/src/main/java/com/widgfy/pro/lock/LockBatch2Widgets.kt" \
+            "app/src/main/java/com/widgfy/pro/lock/LockBatch3Widgets.kt" \
             "app/src/main/java/com/widgfy/pro/ui/GlassComponents.kt" \
             "app/src/main/java/com/widgfy/pro/ui/WidgetEditorSheet.kt" \
             "app/src/main/java/com/widgfy/pro/ui/WidgetConfigActivity.kt" \
             "app/src/main/java/com/widgfy/pro/ui/MainActivity.kt"
-            "app/src/main/java/com/widgfy/pro/lock/LockBatch1Widgets.kt" \
-
           do
-            if [ ! -f "$f" ]; then
-              echo "ERROR: Missing Kotlin file: $f"
-              MISSING=1
-            fi
+            if [ ! -f "$f" ]; then echo "ERROR: Missing $f"; MISSING=1; fi
           done
-          if [ "$MISSING" -ne 0 ]; then
-            echo "Add all 8 Kotlin files before running build."
-            exit 1
-          fi
-          echo "All 8 Widgfy Pro Kotlin files verified."
+          [ "$MISSING" -eq 0 ] || exit 1
+          echo "All 11 Widgfy Pro Kotlin files verified."
 
-      - name: Generate Gradle, Manifest & XML Resources
+      - name: Generate Gradle, Manifest & All XML Resources
         run: |
-          set -e
-          mkdir -p app/src/main/res/{drawable,layout,values,xml}
+          python3 - << 'PYGEN'
+          import os, textwrap
 
-          cat << 'EOF' > settings.gradle.kts
-          pluginManagement {
-              repositories { google(); mavenCentral(); gradlePluginPortal() }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories { google(); mavenCentral() }
-          }
-          rootProject.name = "WidgfyPro"
-          include(":app")
-          EOF
+          def w(path, content):
+              d = os.path.dirname(path)
+              if d: os.makedirs(d, exist_ok=True)
+              open(path, "w", encoding="utf-8").write(textwrap.dedent(content).lstrip())
 
-          cat << 'EOF' > build.gradle.kts
-          plugins {
-              id("com.android.application") version "8.6.1" apply false
-              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
-              id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
-          }
-          EOF
-
-          cat << 'EOF' > gradle.properties
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          android.useAndroidX=true
-          android.nonTransitiveRClass=true
-          kotlin.code.style=official
-          EOF
-
-          cat << 'EOF' > app/build.gradle.kts
-          plugins {
-              id("com.android.application")
-              id("org.jetbrains.kotlin.android")
-              id("org.jetbrains.kotlin.plugin.compose")          cat << 'EOF' > app/src/main/res/layout/widget_lock_slot_1x1.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/ls1_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
-              <ImageView android:id="@+id/ls1_img" android:layout_width="54dp" android:layout_height="52dp" android:layout_gravity="center" android:scaleType="fitCenter" />
-          </FrameLayout>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/layout/widget_lock_slot_2x1.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/ls2_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
-              <ImageView android:id="@+id/ls2_img" android:layout_width="124dp" android:layout_height="52dp" android:layout_gravity="center" android:scaleType="fitCenter" />
-          </FrameLayout>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/layout/widget_lock_next_prayer_bar.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/lnp_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
-              <LinearLayout android:layout_width="124dp" android:layout_height="52dp" android:layout_gravity="center" android:gravity="center_vertical" android:orientation="vertical" android:layoutDirection="ltr" android:paddingHorizontal="6dp">
-                  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                      <TextView android:id="@+id/lnp_time" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start" android:text="02:50" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
-                      <TextView android:id="@+id/lnp_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="العصر ☼" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
-                  </LinearLayout>
-                  <ImageView android:id="@+id/lnp_bar" android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginVertical="3dp" android:scaleType="fitXY" />
-                  <Chronometer android:id="@+id/lnp_timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="start" android:textColor="#CCFFFFFF" android:textSize="10sp" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
-              </LinearLayout>
-          </FrameLayout>
-          EOF
-
-          }
-          android {
-              namespace = "com.widgfy.pro"
-              compileSdk = 35
-              defaultConfig {
-                  applicationId = "com.widgfy.pro"
-                  minSdk = 26
-                  targetSdk = 35
-                  versionCode = 2
-                  versionName = "1.1"
+          w("settings.gradle.kts", """
+              pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+              dependencyResolutionManagement {
+                  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+                  repositories { google(); mavenCentral() }
               }
-              buildTypes { release { isMinifyEnabled = false } }
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
+              rootProject.name = "WidgfyPro"
+              include(":app")
+          """)
+
+          w("build.gradle.kts", """
+              plugins {
+                  id("com.android.application") version "8.6.1" apply false
+                  id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+                  id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
               }
-              kotlinOptions { jvmTarget = "17" }
-              buildFeatures { compose = true }
-          }
-          dependencies {
-              implementation(platform("androidx.compose:compose-bom:2024.10.01"))
-              implementation("androidx.core:core-ktx:1.15.0")
-              implementation("androidx.activity:activity-compose:1.9.3")
-              implementation("androidx.compose.ui:ui")
-              implementation("androidx.compose.foundation:foundation")
-              implementation("androidx.compose.material3:material3")
-              implementation("androidx.compose.animation:animation")
-          }
-          EOF
+          """)
 
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+          w("gradle.properties", """
+              org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+              android.useAndroidX=true
+              android.nonTransitiveRClass=true
+              kotlin.code.style=official
+          """)
 
-              <application
-                  android:allowBackup="true"
-                  android:icon="@drawable/ic_launcher"
-                  android:roundIcon="@drawable/ic_launcher"
-                  android:label="@string/app_name"
-                  android:supportsRtl="true"
-                  android:theme="@android:style/Theme.Material.NoActionBar">
+          w("app/build.gradle.kts", """
+              plugins {
+                  id("com.android.application")
+                  id("org.jetbrains.kotlin.android")
+                  id("org.jetbrains.kotlin.plugin.compose")
+              }
+              android {
+                  namespace = "com.widgfy.pro"
+                  compileSdk = 35
+                  defaultConfig {
+                      applicationId = "com.widgfy.pro"
+                      minSdk = 26
+                      targetSdk = 35
+                      versionCode = 3
+                      versionName = "1.2"
+                  }
+                  buildTypes { release { isMinifyEnabled = false } }
+                  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+                  kotlinOptions { jvmTarget = "17" }
+                  buildFeatures { compose = true }
+              }
+              dependencies {
+                  implementation(platform("androidx.compose:compose-bom:2024.10.01"))
+                  implementation("androidx.core:core-ktx:1.15.0")
+                  implementation("androidx.activity:activity-compose:1.9.3")
+                  implementation("androidx.compose.ui:ui")
+                  implementation("androidx.compose.foundation:foundation")
+                  implementation("androidx.compose.material3:material3")
+                  implementation("androidx.compose.animation:animation")
+              }
+          """)
 
-                  <meta-data android:name="SamsungBasicInteraction" android:value="SEP10" />
+          w("app/src/main/res/values/attrs.xml", """
+              <?xml version="1.0" encoding="utf-8"?>
+              <resources>
+                  <attr name="targetHost"><flag name="home" value="0x1" /><flag name="lockAndAod" value="0x2" /><flag name="cover" value="0x4" /></attr>
+                  <attr name="widgetStyle"><flag name="colorful" value="0x1" /><flag name="monotone" value="0x2" /></attr>
+                  <attr name="widgetSize"><flag name="tiny" value="0x1" /><flag name="small" value="0x2" /><flag name="wideSmall" value="0x4" /><flag name="medium" value="0x8" /><flag name="large" value="0x10" /><flag name="extraLarge" value="0x20" /><flag name="extraLargeLong" value="0x40" /></attr>
+                  <attr name="lockWidgetSize"><flag name="tiny" value="0x1" /><flag name="small" value="0x2" /></attr>
+                  <attr name="monotoneWidgetSize"><flag name="tiny" value="0x1" /><flag name="small" value="0x2" /></attr>
+                  <attr name="allowMultipleSizes" format="boolean" />
+                  <attr name="initialLayoutTiny" format="reference" />
+                  <attr name="previewLayoutTiny" format="reference" />
+                  <attr name="monotoneInitialLayoutTiny" format="reference" />
+                  <attr name="monotonePreviewLayoutTiny" format="reference" />
+                  <attr name="initialLayoutSmall" format="reference" />
+                  <attr name="previewLayoutSmall" format="reference" />
+                  <attr name="monotoneInitialLayoutSmall" format="reference" />
+                  <attr name="monotonePreviewLayoutSmall" format="reference" />
+              </resources>
+          """)
 
-                  <activity android:name=".ui.MainActivity" android:exported="true" android:launchMode="singleTop" android:screenOrientation="portrait">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
+          if not os.path.exists("app/src/main/res/drawable/ic_launcher.png") and not os.path.exists("app/src/main/res/drawable/ic_launcher.xml"):
+              w("app/src/main/res/drawable/ic_launcher.xml", """
+                  <?xml version="1.0" encoding="utf-8"?>
+                  <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+                      <path android:fillColor="#1E9BF7" android:pathData="M24,0 L84,0 A24,24 0 0,1 108,24 L108,84 A24,24 0 0,1 84,108 L24,108 A24,24 0 0,1 0,84 L0,24 A24,24 0 0,1 24,0 Z" />
+                      <path android:fillColor="#FFFFFF" android:pathData="M26,26 H49 V49 H26 Z M59,26 H82 V49 H59 Z M26,59 H49 V82 H26 Z M59,59 H82 V82 H59 Z" />
+                  </vector>
+              """)
 
-                  <activity
-                      android:name=".ui.WidgetConfigActivity"
-                      android:exported="true"
-                      android:excludeFromRecents="true"
-                      android:taskAffinity=""
-                      android:theme="@android:style/Theme.Translucent.NoTitleBar"
-                      android:screenOrientation="portrait">
-                      <intent-filter>
-                          <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-                      </intent-filter>
-                  </activity>
+          w("app/src/main/res/drawable/lock_clock_dial.xml", """
+              <?xml version="1.0" encoding="utf-8"?>
+              <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="52dp" android:height="52dp" android:viewportWidth="52" android:viewportHeight="52">
+                  <path android:strokeColor="#AAFFFFFF" android:strokeWidth="1.8" android:pathData="M26,4 A22,22 0 1,1 25.99,4 Z" />
+                  <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:pathData="M26,6.5 L26,10.5 M26,41.5 L26,45.5 M6.5,26 L10.5,26 M41.5,26 L45.5,26" />
+                  <path android:strokeColor="#99FFFFFF" android:strokeWidth="1.1" android:strokeLineCap="round" android:pathData="M35.8,9.1 L34.3,11.6 M42.9,16.2 L40.4,17.7 M42.9,35.8 L40.4,34.3 M35.8,42.9 L34.3,40.4 M16.2,42.9 L17.7,40.4 M9.1,35.8 L11.6,34.3 M9.1,16.2 L11.6,17.7 M16.2,9.1 L17.7,11.6" />
+              </vector>
+          """)
+          w("app/src/main/res/drawable/lock_clock_hour.xml", """
+              <?xml version="1.0" encoding="utf-8"?>
+              <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="52dp" android:height="52dp" android:viewportWidth="52" android:viewportHeight="52">
+                  <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round" android:pathData="M26,26 L26,15" />
+              </vector>
+          """)
+          w("app/src/main/res/drawable/lock_clock_min.xml", """
+              <?xml version="1.0" encoding="utf-8"?>
+              <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="52dp" android:height="52dp" android:viewportWidth="52" android:viewportHeight="52">
+                  <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:pathData="M26,26 L26,10.5" />
+                  <path android:fillColor="#FFFFFFFF" android:pathData="M26,23.8 A2.2,2.2 0 1,1 25.99,23.8 Z" />
+              </vector>
+          """)
 
-                  <receiver android:name=".home.GlassClockWidgetProvider" android:exported="true" android:label="@string/w_home_clock">
-                      <intent-filter>
-                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                          <action android:name="android.intent.action.TIME_SET" />
-                          <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                          <action android:name="android.intent.action.DATE_CHANGED" />
-                          <action android:name="android.intent.action.BOOT_COMPLETED" />
-                      </intent-filter>
-                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/home_clock_info" />
-                  </receiver>
-
-                  <receiver android:name=".home.TimeRollWidgetProvider" android:exported="true" android:label="@string/w_home_roller">
-                      <intent-filter>
-                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                          <action android:name="android.intent.action.TIME_SET" />
-                          <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                          <action android:name="android.intent.action.DATE_CHANGED" />
-                          <action android:name="android.intent.action.BOOT_COMPLETED" />
-                          <action android:name="com.widgfy.pro.ACTION_TIME_ROLL_TICK" />
-                      </intent-filter>
-                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/home_roller_info" />
-                  </receiver>
-
-                  <receiver android:name=".home.GlassPillWidgetProvider" android:exported="true" android:label="@string/w_home_pill">
-                      <intent-filter>
-                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                          <action android:name="android.intent.action.TIME_SET" />
-                          <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                          <action android:name="android.intent.action.DATE_CHANGED" />
-                          <action android:name="android.intent.action.BOOT_COMPLETED" />
-                      </intent-filter>
-                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/home_pill_info" />
-                  </receiver>
-
-                  <receiver android:name=".home.MiniGlassWidgetProvider" android:exported="true" android:label="@string/w_home_mini">
-                      <intent-filter>
-                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                          <action android:name="android.intent.action.TIME_SET" />
-                          <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                          <action android:name="android.intent.action.DATE_CHANGED" />
-                          <action android:name="android.intent.action.BOOT_COMPLETED" />
-                      </intent-filter>
-                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/home_mini_info" />
-                  </receiver>
-
-                  <receiver android:name=".lock.PrayerMorningLockWidgetProvider" android:enabled="true" android:exported="true" android:label="@string/lock_prayer_morning_label">
-                      <intent-filter>
-                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                          <action android:name="android.intent.action.DATE_CHANGED" />
-                          <action android:name="android.intent.action.TIME_SET" />
-                          <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                          <action android:name="android.intent.action.BOOT_COMPLETED" />
-                          <action android:name="com.widgfy.pro.ACTION_REFRESH_LOCK_PRAYER" />
-                      </intent-filter>
-                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lock_prayer_morning" />
-                      <meta-data android:name="samsung.appwidget.monotone.info" android:resource="@xml/widget_lock_prayer_morning_oneui" />
-                  </receiver>
-
-                  <receiver android:name=".lock.PrayerEveningLockWidgetProvider" android:enabled="true" android:exported="true" android:label="@string/lock_prayer_evening_label">
-                      <intent-filter>
-                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                          <action android:name="android.intent.action.DATE_CHANGED" />
-                          <action android:name="android.intent.action.TIME_SET" />
-                          <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                          <action android:name="android.intent.action.BOOT_COMPLETED" />
-                          <action android:name="com.widgfy.pro.ACTION_REFRESH_LOCK_PRAYER" />
-                      </intent-filter>
-                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lock_prayer_evening" />
-                      <meta-data android:name="samsung.appwidget.monotone.info" android:resource="@xml/widget_lock_prayer_evening_oneui" />
-                  </receiver>
-              </application>
-          </manifest>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/values/strings.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="app_name">Widgfy Pro</string>
-              <string name="w_home_clock">Widgfy Clock</string>
-              <string name="w_home_roller">Widgfy Time Roll</string>
-              <string name="w_home_pill">Widgfy Glass Pill</string>
-              <string name="w_home_mini">Widgfy Mini</string>
-              <string name="lock_prayer_morning_label">الفجر • الشروق • الظهر</string>
-              <string name="lock_prayer_evening_label">العصر • المغرب • العشاء</string>
-          </resources>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/values/attrs.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <attr name="targetHost"><flag name="home" value="0x1" /><flag name="lockAndAod" value="0x2" /><flag name="cover" value="0x4" /></attr>
-              <attr name="widgetStyle"><flag name="colorful" value="0x1" /><flag name="monotone" value="0x2" /></attr>
-              <attr name="widgetSize"><flag name="tiny" value="0x1" /><flag name="small" value="0x2" /><flag name="wideSmall" value="0x4" /><flag name="medium" value="0x8" /><flag name="large" value="0x10" /><flag name="extraLarge" value="0x20" /><flag name="extraLargeLong" value="0x40" /></attr>
-              <attr name="lockWidgetSize"><flag name="tiny" value="0x1" /><flag name="small" value="0x2" /></attr>
-              <attr name="monotoneWidgetSize"><flag name="tiny" value="0x1" /><flag name="small" value="0x2" /></attr>
-              <attr name="allowMultipleSizes" format="boolean" />
-              <attr name="initialLayoutTiny" format="reference" />
-              <attr name="previewLayoutTiny" format="reference" />
-              <attr name="monotoneInitialLayoutTiny" format="reference" />
-              <attr name="monotonePreviewLayoutTiny" format="reference" />
-              <attr name="initialLayoutSmall" format="reference" />
-              <attr name="previewLayoutSmall" format="reference" />
-              <attr name="monotoneInitialLayoutSmall" format="reference" />
-              <attr name="monotonePreviewLayoutSmall" format="reference" />
-          </resources>
-          EOF
-
-          if [ ! -f app/src/main/res/drawable/ic_launcher.png ] && [ ! -f app/src/main/res/drawable/ic_launcher.xml ]; then
-            cat << 'EOF' > app/src/main/res/drawable/ic_launcher.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#1E9BF7" android:pathData="M24,0 L84,0 A24,24 0 0,1 108,24 L108,84 A24,24 0 0,1 84,108 L24,108 A24,24 0 0,1 0,84 L0,24 A24,24 0 0,1 24,0 Z" />
-              <path android:fillColor="#FFFFFF" android:pathData="M26,26 H49 V49 H26 Z M59,26 H82 V49 H59 Z M26,59 H49 V82 H26 Z M59,59 H82 V82 H59 Z" />
-          </vector>
-          EOF
-          fi
-
-          cat << 'EOF' > app/src/main/res/layout/widget_home_clock.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hw_root" android:layout_width="match_parent" android:layout_height="match_parent">
-              <ImageView android:id="@+id/hw_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
-              <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="12dp">
-                  <TextView android:id="@+id/hw_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sat, 26 Dec" android:textColor="#D8FFFFFF" android:textSize="13sp" android:maxLines="1" />
-                  <TextClock android:id="@+id/hw_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="hh:mm" android:format24Hour="HH:mm" android:textColor="#FFFFFF" android:textSize="42sp" android:textStyle="bold" android:maxLines="1" />
-                  <TextClock android:id="@+id/hw_period" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="a" android:format24Hour="'24H'" android:textColor="#38BDF8" android:textSize="12sp" android:maxLines="1" />
-              </LinearLayout>
-          </FrameLayout>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/layout/widget_home_roller.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hw_root" android:layout_width="match_parent" android:layout_height="match_parent">
-              <ImageView android:id="@+id/hw_roller_canvas" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
-          </FrameLayout>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/layout/widget_home_pill.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hw_root" android:layout_width="match_parent" android:layout_height="match_parent">
-              <ImageView android:id="@+id/hw_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
-              <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="6dp">
-                  <TextClock android:id="@+id/hw_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="hh:mm a" android:format24Hour="HH:mm" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" android:maxLines="1" />
-                  <TextView android:id="@+id/hw_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sat, 26 Dec" android:textColor="#D6FFFFFF" android:textSize="11sp" android:maxLines="1" />
-              </LinearLayout>
-          </FrameLayout>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/layout/widget_home_mini.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hw_root" android:layout_width="match_parent" android:layout_height="match_parent">
-              <ImageView android:id="@+id/hw_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
-              <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="4dp">
-                  <TextClock android:id="@+id/hw_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="hh:mm" android:format24Hour="HH:mm" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" />
-                  <TextView android:id="@+id/hw_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="26 Dec" android:textColor="#38BDF8" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" />
-              </LinearLayout>
-          </FrameLayout>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/layout/widget_lock_prayer_morning.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:id="@+id/lock_prayer_morning_root"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="@android:color/transparent"
-              android:clipChildren="false"
-              android:clipToPadding="false">
-
-              <LinearLayout
-                  android:id="@+id/lock_morning_text_group"
-                  android:layout_width="116dp"
-                  android:layout_height="52dp"
-                  android:layout_gravity="center"
-                  android:gravity="center"
-                  android:orientation="vertical"
-                  android:layoutDirection="ltr"
-                  android:paddingHorizontal="6dp"
-                  android:paddingVertical="2dp">
-
-                  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
-                      <TextView android:id="@+id/lm_t1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:text="05:16" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />
-                      <TextView android:id="@+id/lm_d1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=" • " android:textColor="#FFFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />
-                      <TextView android:id="@+id/lm_l1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:text="الفجر" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+          # Home Layouts
+          w("app/src/main/res/layout/widget_home_clock.xml", """
+              <?xml version="1.0" encoding="utf-8"?>
+              <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hw_root" android:layout_width="match_parent" android:layout_height="match_parent">
+                  <ImageView android:id="@+id/hw_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+                  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="12dp">
+                      <TextView android:id="@+id/hw_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sat, 26 Dec" android:textColor="#D8FFFFFF" android:textSize="13sp" android:maxLines="1" />
+                      <TextClock android:id="@+id/hw_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="hh:mm" android:format24Hour="HH:mm" android:textColor="#FFFFFF" android:textSize="42sp" android:textStyle="bold" android:maxLines="1" />
+                      <TextClock android:id="@+id/hw_period" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="a" android:format24Hour="'24H'" android:textColor="#38BDF8" android:textSize="12sp" android:maxLines="1" />
                   </LinearLayout>
-
-                  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
-                      <TextView android:id="@+id/lm_t2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:text="06:49" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />
-                      <TextView android:id="@+id/lm_d2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=" • " android:textColor="#FFFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />
-                      <TextView android:id="@+id/lm_l2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:text="الشروق" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+              </FrameLayout>
+          """)
+          w("app/src/main/res/layout/widget_home_roller.xml", """
+              <?xml version="1.0" encoding="utf-8"?>
+              <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hw_root" android:layout_width="match_parent" android:layout_height="match_parent">
+                  <ImageView android:id="@+id/hw_roller_canvas" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+              </FrameLayout>
+          """)
+          w("app/src/main/res/layout/widget_home_pill.xml", """
+              <?xml version="1.0" encoding="utf-8"?>
+              <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hw_root" android:layout_width="match_parent" android:layout_height="match_parent">
+                  <ImageView android:id="@+id/hw_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+                  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="6dp">
+                      <TextClock android:id="@+id/hw_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="hh:mm a" android:format24Hour="HH:mm" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" android:maxLines="1" />
+                      <TextView android:id="@+id/hw_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sat, 26 Dec" android:textColor="#D6FFFFFF" android:textSize="11sp" android:maxLines="1" />
                   </LinearLayout>
-
-                  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
-                      <TextView android:id="@+id/lm_t3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:text="11:55" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />
-                      <TextView android:id="@+id/lm_d3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=" • " android:textColor="#FFFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />
-                      <TextView android:id="@+id/lm_l3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:text="الظهر" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+              </FrameLayout>
+          """)
+          w("app/src/main/res/layout/widget_home_mini.xml", """
+              <?xml version="1.0" encoding="utf-8"?>
+              <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hw_root" android:layout_width="match_parent" android:layout_height="match_parent">
+                  <ImageView android:id="@+id/hw_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+                  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="4dp">
+                      <TextClock android:id="@+id/hw_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="hh:mm" android:format24Hour="HH:mm" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" />
+                      <TextView android:id="@+id/hw_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="26 Dec" android:textColor="#38BDF8" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" />
                   </LinearLayout>
-              </LinearLayout>
+              </FrameLayout>
+          """)
 
-              <ImageView
-                  android:id="@+id/lock_prayer_morning_img"
-                  android:layout_width="116dp"
-                  android:layout_height="52dp"
-                  android:layout_gravity="center"
-                  android:adjustViewBounds="true"
-                  android:background="@android:color/transparent"
-                  android:contentDescription="@string/lock_prayer_morning_label"
-                  android:scaleType="fitCenter"
-                  android:visibility="gone" />
-          </FrameLayout>
-          EOF
+          # Lock Layouts
+          def prayer_lock_layout(root_id, group_id, img_id, desc, pfx, sample):
+              rows = "\n".join(
+                  f'        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">\n'
+                  f'            <TextView android:id="@+id/{pfx}_t{i}" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:text="{t}" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />\n'
+                  f'            <TextView android:id="@+id/{pfx}_d{i}" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=" • " android:textColor="#FFFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />\n'
+                  f'            <TextView android:id="@+id/{pfx}_l{i}" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:text="{l}" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />\n'
+                  f'        </LinearLayout>'
+                  for i, (t, l) in enumerate(sample, 1)
+              )
+              return (
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  f'<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/{root_id}" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent" android:clipChildren="false" android:clipToPadding="false">\n'
+                  f'    <LinearLayout android:id="@+id/{group_id}" android:layout_width="116dp" android:layout_height="52dp" android:layout_gravity="center" android:gravity="center" android:orientation="vertical" android:layoutDirection="ltr" android:paddingHorizontal="6dp" android:paddingVertical="2dp">\n'
+                  f'{rows}\n    </LinearLayout>\n'
+                  f'    <ImageView android:id="@+id/{img_id}" android:layout_width="116dp" android:layout_height="52dp" android:layout_gravity="center" android:adjustViewBounds="true" android:background="@android:color/transparent" android:contentDescription="@string/{desc}" android:scaleType="fitCenter" android:visibility="gone" />\n'
+                  '</FrameLayout>\n'
+              )
 
-          cat << 'EOF' > app/src/main/res/layout/widget_lock_prayer_evening.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:id="@+id/lock_prayer_evening_root"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="@android:color/transparent"
-              android:clipChildren="false"
-              android:clipToPadding="false">
+          w("app/src/main/res/layout/widget_lock_prayer_morning.xml", prayer_lock_layout("lock_prayer_morning_root", "lock_morning_text_group", "lock_prayer_morning_img", "lock_prayer_morning_label", "lm", [("05:16","الفجر"),("06:49","الشروق"),("11:55","الظهر")]))
+          w("app/src/main/res/layout/widget_lock_prayer_evening.xml", prayer_lock_layout("lock_prayer_evening_root", "lock_evening_text_group", "lock_prayer_evening_img", "lock_prayer_evening_label", "le", [("14:43","العصر"),("17:02","المغرب"),("18:25","العشاء")]))
 
-              <LinearLayout
-                  android:id="@+id/lock_evening_text_group"
-                  android:layout_width="116dp"
-                  android:layout_height="52dp"
-                  android:layout_gravity="center"
-                  android:gravity="center"
-                  android:orientation="vertical"
-                  android:layoutDirection="ltr"
-                  android:paddingHorizontal="6dp"
-                  android:paddingVertical="2dp">
-
-                  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
-                      <TextView android:id="@+id/le_t1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:text="14:43" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />
-                      <TextView android:id="@+id/le_d1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=" • " android:textColor="#FFFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />
-                      <TextView android:id="@+id/le_l1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:text="العصر" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+          w("app/src/main/res/layout/widget_lock_slot_1x1.xml", """
+              <?xml version="1.0" encoding="utf-8"?>
+              <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/ls1_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
+                  <ImageView android:id="@+id/ls1_img" android:layout_width="54dp" android:layout_height="52dp" android:layout_gravity="center" android:scaleType="fitCenter" />
+              </FrameLayout>
+          """)
+          w("app/src/main/res/layout/widget_lock_slot_2x1.xml", """
+              <?xml version="1.0" encoding="utf-8"?>
+              <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/ls2_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
+                  <ImageView android:id="@+id/ls2_img" android:layout_width="124dp" android:layout_height="52dp" android:layout_gravity="center" android:scaleType="fitCenter" />
+              </FrameLayout>
+          """)
+          w("app/src/main/res/layout/widget_lock_next_prayer_bar.xml", """
+              <?xml version="1.0" encoding="utf-8"?>
+              <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/lnp_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
+                  <LinearLayout android:layout_width="124dp" android:layout_height="52dp" android:layout_gravity="center" android:gravity="center_vertical" android:orientation="vertical" android:layoutDirection="ltr" android:paddingHorizontal="6dp">
+                      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                          <TextView android:id="@+id/lnp_time" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start" android:text="02:50" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+                          <TextView android:id="@+id/lnp_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="العصر ☼" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
+                      </LinearLayout>
+                      <ImageView android:id="@+id/lnp_bar" android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginVertical="3dp" android:scaleType="fitXY" />
+                      <Chronometer android:id="@+id/lnp_timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="start" android:textColor="#CCFFFFFF" android:textSize="10sp" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
                   </LinearLayout>
+              </FrameLayout>
+          """)
+          w("app/src/main/res/layout/widget_lock_analog_clock.xml", """
+              <?xml version="1.0" encoding="utf-8"?>
+              <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/lac_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
+                  <AnalogClock android:id="@+id/lac_clock" android:layout_width="50dp" android:layout_height="50dp" android:layout_gravity="center" android:dial="@drawable/lock_clock_dial" android:hand_hour="@drawable/lock_clock_hour" android:hand_minute="@drawable/lock_clock_min" />
+              </FrameLayout>
+          """)
 
-                  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
-                      <TextView android:id="@+id/le_t2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:text="17:02" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />
-                      <TextView android:id="@+id/le_d2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=" • " android:textColor="#FFFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />
-                      <TextView android:id="@+id/le_l2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:text="المغرب" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
-                  </LinearLayout>
+          HOME_WIDGETS = [
+              ("GlassClockWidgetProvider", "home_clock_info", "w_home_clock", "Widgfy Clock", "widget_home_clock", "180dp", "110dp", "3", "2", None),
+              ("TimeRollWidgetProvider", "home_roller_info", "w_home_roller", "Widgfy Time Roll", "widget_home_roller", "110dp", "110dp", "2", "2", "com.widgfy.pro.ACTION_TIME_ROLL_TICK"),
+              ("GlassPillWidgetProvider", "home_pill_info", "w_home_pill", "Widgfy Glass Pill", "widget_home_pill", "110dp", "48dp", "2", "1", None),
+              ("MiniGlassWidgetProvider", "home_mini_info", "w_home_mini", "Widgfy Mini", "widget_home_mini", "48dp", "48dp", "1", "1", None),
+          ]
 
-                  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
-                      <TextView android:id="@+id/le_t3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:text="18:25" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />
-                      <TextView android:id="@+id/le_d3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=" • " android:textColor="#FFFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />
-                      <TextView android:id="@+id/le_l3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:text="العشاء" android:textColor="#FFFFFFFF" android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" />
-                  </LinearLayout>
-              </LinearLayout>
+          LOCK_WIDGETS = [
+              ("PrayerMorningLockWidgetProvider", "widget_lock_prayer_morning", "lock_prayer_morning_label", "الفجر • الشروق • الظهر", True, "widget_lock_prayer_morning", "com.widgfy.pro.ACTION_REFRESH_LOCK_PRAYER"),
+              ("PrayerEveningLockWidgetProvider", "widget_lock_prayer_evening", "lock_prayer_evening_label", "العصر • المغرب • العشاء", True, "widget_lock_prayer_evening", "com.widgfy.pro.ACTION_REFRESH_LOCK_PRAYER"),
+              ("NextPrayerBarLockWidgetProvider", "widget_lock_next_prayer_bar", "lock_next_prayer_bar_label", "الصلاة القادمة (شريط)", True, "widget_lock_next_prayer_bar", None),
+              ("NextPrayerGaugeLockWidgetProvider", "widget_lock_next_prayer_gauge", "lock_next_prayer_gauge_label", "الصلاة القادمة (قوس)", False, "widget_lock_slot_1x1", None),
+              ("Next3PrayersLockWidgetProvider", "widget_lock_next3_prayers", "lock_next3_prayers_label", "الـ 3 صلوات القادمة", True, "widget_lock_slot_2x1", None),
+              ("HijriTextLockWidgetProvider", "widget_lock_hijri_text", "lock_hijri_text_label", "التاريخ الهجري (رجب)", False, "widget_lock_slot_1x1", None),
+              ("HijriDigitalLockWidgetProvider", "widget_lock_hijri_digital", "lock_hijri_digital_label", "التاريخ الهجري (رقمي)", False, "widget_lock_slot_1x1", None),
+              ("GregorianArLockWidgetProvider", "widget_lock_greg_ar", "lock_greg_ar_label", "الميلادي بالعربي", True, "widget_lock_slot_2x1", None),
+              ("MiniCalendarLockWidgetProvider", "widget_lock_mini_cal", "lock_mini_cal_label", "التقويم المصغّر", True, "widget_lock_slot_2x1", None),
+              ("BatteryBarLockWidgetProvider", "widget_lock_bat_bar", "lock_bat_bar_label", "البطارية (شريط)", True, "widget_lock_slot_2x1", "android.intent.action.ACTION_POWER_CONNECTED"),
+              ("BatteryRingLockWidgetProvider", "widget_lock_bat_ring", "lock_bat_ring_label", "البطارية (حلقة)", False, "widget_lock_slot_1x1", "android.intent.action.ACTION_POWER_CONNECTED"),
+              ("WeatherConditionLockWidgetProvider", "widget_lock_weather_cond", "lock_weather_cond_label", "أحوال الطقس", True, "widget_lock_slot_2x1", None),
+              ("WeatherTempGaugeLockWidgetProvider", "widget_lock_weather_temp", "lock_weather_temp_label", "درجة الحرارة (قوس)", False, "widget_lock_slot_1x1", None),
+              ("SunEventsLockWidgetProvider", "widget_lock_sun_events", "lock_sun_events_label", "الشروق والغروب", False, "widget_lock_slot_1x1", None),
+              ("MoonPhaseLockWidgetProvider", "widget_lock_moon_phase", "lock_moon_phase_label", "طور القمر", True, "widget_lock_slot_2x1", None),
+              ("WindGaugeLockWidgetProvider", "widget_lock_wind_gauge", "lock_wind_gauge_label", "الرياح (قوس)", False, "widget_lock_slot_1x1", None),
+              ("RainGaugeLockWidgetProvider", "widget_lock_rain_gauge", "lock_rain_gauge_label", "الهطول (قوس)", False, "widget_lock_slot_1x1", None),
+              ("AqiGaugeLockWidgetProvider", "widget_lock_aqi_gauge", "lock_aqi_gauge_label", "جودة الهواء AQI", False, "widget_lock_slot_1x1", None),
+              ("AnalogClockLockWidgetProvider", "widget_lock_analog_clock", "lock_analog_clock_label", "ساعة بعقارب", False, "widget_lock_analog_clock", None),
+              ("NextAlarmLockWidgetProvider", "widget_lock_next_alarm", "lock_next_alarm_label", "المنبّه التالي", True, "widget_lock_slot_2x1", "android.app.action.NEXT_ALARM_CLOCK_CHANGED"),
+              ("QuickShortcut1LockWidgetProvider", "widget_lock_shortcut_1", "lock_shortcut_1_label", "اختصار سريع 1", False, "widget_lock_slot_1x1", None),
+              ("QuickShortcut2LockWidgetProvider", "widget_lock_shortcut_2", "lock_shortcut_2_label", "اختصار سريع 2", False, "widget_lock_slot_1x1", None),
+          ]
 
-              <ImageView
-                  android:id="@+id/lock_prayer_evening_img"
-                  android:layout_width="116dp"
-                  android:layout_height="52dp"
-                  android:layout_gravity="center"
-                  android:adjustViewBounds="true"
-                  android:background="@android:color/transparent"
-                  android:contentDescription="@string/lock_prayer_evening_label"
-                  android:scaleType="fitCenter"
-                  android:visibility="gone" />
-          </FrameLayout>
-          EOF
+          strings = ['<?xml version="1.0" encoding="utf-8"?>', '<resources>', '    <string name="app_name">Widgfy Pro</string>']
+          receivers = []
 
-          cat << 'EOF' > app/src/main/res/xml/home_clock_info.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="180dp" android:minHeight="110dp" android:targetCellWidth="3" android:targetCellHeight="2" android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget_home_clock" android:configure="com.widgfy.pro.ui.WidgetConfigActivity" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:widgetFeatures="reconfigurable|configuration_optional" />
-          EOF
+          for cls, stem, skey, lbl, lay, mw, mh, cw, ch, extra in HOME_WIDGETS:
+              strings.append(f'    <string name="{skey}">{lbl}</string>')
+              w(f"app/src/main/res/xml/{stem}.xml", f'<?xml version="1.0" encoding="utf-8"?>\n<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="{mw}" android:minHeight="{mh}" android:targetCellWidth="{cw}" android:targetCellHeight="{ch}" android:updatePeriodMillis="1800000" android:initialLayout="@layout/{lay}" android:configure="com.widgfy.pro.ui.WidgetConfigActivity" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:widgetFeatures="reconfigurable|configuration_optional" />\n')
+              ex = f'\n                <action android:name="{extra}" />' if extra else ''
+              receivers.append(
+                  f'        <receiver android:name=".home.{cls}" android:exported="true" android:label="@string/{skey}">\n'
+                  f'            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
+                  f'                <action android:name="android.intent.action.TIME_SET" />\n                <action android:name="android.intent.action.TIMEZONE_CHANGED" />\n'
+                  f'                <action android:name="android.intent.action.DATE_CHANGED" />\n                <action android:name="android.intent.action.BOOT_COMPLETED" />{ex}\n            </intent-filter>\n'
+                  f'            <meta-data android:name="android.appwidget.provider" android:resource="@xml/{stem}" />\n        </receiver>'
+              )
 
-          cat << 'EOF' > app/src/main/res/xml/home_roller_info.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="110dp" android:minHeight="110dp" android:targetCellWidth="2" android:targetCellHeight="2" android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget_home_roller" android:configure="com.widgfy.pro.ui.WidgetConfigActivity" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:widgetFeatures="reconfigurable|configuration_optional" />
-          EOF
+          for cls, stem, skey, lbl, is2x1, lay, extra in LOCK_WIDGETS:
+              strings.append(f'    <string name="{skey}">{lbl}</string>')
+              min_rw, cw, sz, cap = ("110dp", "2", "small", "Small") if is2x1 else ("40dp", "1", "tiny", "Tiny")
+              w(f"app/src/main/res/xml/{stem}.xml",
+                  f'<?xml version="1.0" encoding="utf-8"?>\n<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:label="@string/{skey}" android:minWidth="40dp" android:minHeight="40dp" android:minResizeWidth="{min_rw}" android:minResizeHeight="40dp" android:targetCellWidth="{cw}" android:targetCellHeight="1" android:resizeMode="none" android:updatePeriodMillis="1800000" android:initialLayout="@layout/{lay}" android:previewLayout="@layout/{lay}" android:widgetCategory="keyguard" android:widgetFeatures="reconfigurable|configuration_optional" app:targetHost="lockAndAod|cover" app:widgetStyle="colorful|monotone" app:lockWidgetSize="{sz}" app:monotoneWidgetSize="{sz}" app:initialLayout{cap}="@layout/{lay}" app:previewLayout{cap}="@layout/{lay}" app:monotoneInitialLayout{cap}="@layout/{lay}" app:monotonePreviewLayout{cap}="@layout/{lay}" />\n')
+              w(f"app/src/main/res/xml/{stem}_oneui.xml",
+                  f'<?xml version="1.0" encoding="utf-8"?>\n<samsung-appwidget-info xmlns:app="http://schemas.android.com/apk/res-auto" app:allowMultipleSizes="false" app:targetHost="lockAndAod|cover" app:widgetSize="{sz}" app:initialLayout{cap}="@layout/{lay}" app:previewLayout{cap}="@layout/{lay}" app:monotoneInitialLayout{cap}="@layout/{lay}" app:monotonePreviewLayout{cap}="@layout/{lay}" />\n')
+              ex = f'\n                <action android:name="{extra}" />' if extra else ''
+              if extra == "android.intent.action.ACTION_POWER_CONNECTED":
+                  ex += '\n                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />'
+              receivers.append(
+                  f'        <receiver android:name=".lock.{cls}" android:enabled="true" android:exported="true" android:label="@string/{skey}">\n'
+                  f'            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
+                  f'                <action android:name="android.intent.action.DATE_CHANGED" />\n                <action android:name="android.intent.action.TIME_SET" />\n'
+                  f'                <action android:name="android.intent.action.TIMEZONE_CHANGED" />\n                <action android:name="android.intent.action.BOOT_COMPLETED" />{ex}\n            </intent-filter>\n'
+                  f'            <meta-data android:name="android.appwidget.provider" android:resource="@xml/{stem}" />\n'
+                  f'            <meta-data android:name="samsung.appwidget.monotone.info" android:resource="@xml/{stem}_oneui" />\n        </receiver>'
+              )
 
-          cat << 'EOF' > app/src/main/res/xml/home_pill_info.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="110dp" android:minHeight="48dp" android:targetCellWidth="2" android:targetCellHeight="1" android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget_home_pill" android:configure="com.widgfy.pro.ui.WidgetConfigActivity" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:widgetFeatures="reconfigurable|configuration_optional" />
-          EOF
+          strings.append('</resources>\n')
+          w("app/src/main/res/values/strings.xml", "\n".join(strings))
 
-          cat << 'EOF' > app/src/main/res/xml/home_mini_info.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="48dp" android:minHeight="48dp" android:targetCellWidth="1" android:targetCellHeight="1" android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget_home_mini" android:configure="com.widgfy.pro.ui.WidgetConfigActivity" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:widgetFeatures="reconfigurable|configuration_optional" />
-          EOF
-
-          cat << 'EOF' > app/src/main/res/xml/widget_lock_prayer_morning.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:label="@string/lock_prayer_morning_label" android:minWidth="40dp" android:minHeight="40dp" android:minResizeWidth="110dp" android:minResizeHeight="40dp" android:targetCellWidth="2" android:targetCellHeight="1" android:resizeMode="none" android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget_lock_prayer_morning" android:previewLayout="@layout/widget_lock_prayer_morning" android:widgetCategory="keyguard" android:widgetFeatures="reconfigurable|configuration_optional" app:targetHost="lockAndAod|cover" app:widgetStyle="colorful|monotone" app:lockWidgetSize="small" app:monotoneWidgetSize="small" app:initialLayoutSmall="@layout/widget_lock_prayer_morning" app:previewLayoutSmall="@layout/widget_lock_prayer_morning" app:monotoneInitialLayoutSmall="@layout/widget_lock_prayer_morning" app:monotonePreviewLayoutSmall="@layout/widget_lock_prayer_morning" />
-          EOF
-
-          cat << 'EOF' > app/src/main/res/xml/widget_lock_prayer_morning_oneui.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <samsung-appwidget-info xmlns:app="http://schemas.android.com/apk/res-auto" app:allowMultipleSizes="false" app:targetHost="lockAndAod|cover" app:widgetSize="small" app:initialLayoutSmall="@layout/widget_lock_prayer_morning" app:previewLayoutSmall="@layout/widget_lock_prayer_morning" app:monotoneInitialLayoutSmall="@layout/widget_lock_prayer_morning" app:monotonePreviewLayoutSmall="@layout/widget_lock_prayer_morning" />
-          EOF
-
-          cat << 'EOF' > app/src/main/res/xml/widget_lock_prayer_evening.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:label="@string/lock_prayer_evening_label" android:minWidth="40dp" android:minHeight="40dp" android:minResizeWidth="110dp" android:minResizeHeight="40dp" android:targetCellWidth="2" android:targetCellHeight="1" android:resizeMode="none" android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget_lock_prayer_evening" android:previewLayout="@layout/widget_lock_prayer_evening" android:widgetCategory="keyguard" android:widgetFeatures="reconfigurable|configuration_optional" app:targetHost="lockAndAod|cover" app:widgetStyle="colorful|monotone" app:lockWidgetSize="small" app:monotoneWidgetSize="small" app:initialLayoutSmall="@layout/widget_lock_prayer_evening" app:previewLayoutSmall="@layout/widget_lock_prayer_evening" app:monotoneInitialLayoutSmall="@layout/widget_lock_prayer_evening" app:monotonePreviewLayoutSmall="@layout/widget_lock_prayer_evening" />
-          EOF
-
-          cat << 'EOF' > app/src/main/res/xml/widget_lock_prayer_evening_oneui.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <samsung-appwidget-info xmlns:app="http://schemas.android.com/apk/res-auto" app:allowMultipleSizes="false" app:targetHost="lockAndAod|cover" app:widgetSize="small" app:initialLayoutSmall="@layout/widget_lock_prayer_evening" app:previewLayoutSmall="@layout/widget_lock_prayer_evening" app:monotoneInitialLayoutSmall="@layout/widget_lock_prayer_evening" app:monotonePreviewLayoutSmall="@layout/widget_lock_prayer_evening" />
-          EOF
+          w("app/src/main/AndroidManifest.xml",
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
+              '    <uses-permission android:name="android.permission.INTERNET" />\n'
+              '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n'
+              '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n'
+              '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n'
+              '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
+              '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n'
+              '    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n'
+              '    <application android:allowBackup="true" android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher" android:label="@string/app_name" android:supportsRtl="true" android:theme="@android:style/Theme.Material.NoActionBar">\n'
+              '        <meta-data android:name="SamsungBasicInteraction" android:value="SEP10" />\n'
+              '        <activity android:name=".ui.MainActivity" android:exported="true" android:launchMode="singleTop" android:screenOrientation="portrait"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>\n'
+              '        <activity android:name=".ui.WidgetConfigActivity" android:exported="true" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:screenOrientation="portrait"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter></activity>\n'
+              '        <activity android:name=".lock.LockShortcutActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />\n'
+              + "\n".join(receivers) + '\n    </application>\n</manifest>\n'
+          )
+          print(f"Generated {len(HOME_WIDGETS)} home + {len(LOCK_WIDGETS)} lock widget definitions cleanly.")
+          PYGEN
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -497,84 +354,72 @@ jobs:
 
           SRC_APK = "app/build/outputs/apk/debug/app-debug.apk"
           OUT_APK = "app/build/outputs/apk/debug/app-debug-unsigned.apk"
-          REQUIRED_TARGETS = {
-              "res/xml/widget_lock_prayer_morning.xml",
-              "res/xml/widget_lock_prayer_evening.xml",
-          }
+          REQUIRED = {"res/xml/widget_lock_prayer_morning.xml", "res/xml/widget_lock_prayer_evening.xml", "res/xml/widget_lock_shortcut_1.xml", "res/xml/widget_lock_shortcut_2.xml"}
 
-          def read_string_pool(data, start):
+          def read_sp(data, start):
               _, phdr, _, scount, _, flags, sstart, _ = struct.unpack_from("<HHIIIIII", data, start)
               is_utf8 = (flags & (1 << 8)) != 0
               offsets = struct.unpack_from(f"<{scount}I", data, start + phdr)
-              pool_base = start + sstart
               out = []
               for off in offsets:
-                  sp = pool_base + off
+                  sp = start + sstart + off
                   if is_utf8:
-                      b = data[sp]; sp += 2 if (b & 0x80) else 1
+                      sp += 2 if (data[sp] & 0x80) else 1
                       b = data[sp]
-                      if b & 0x80: blen = ((b & 0x7F) << 8) | data[sp + 1]; sp += 2
-                      else: blen = b; sp += 1
-                      out.append(data[sp:sp + blen].decode("utf-8", errors="replace"))
+                      if b & 0x80: bl = ((b & 0x7F) << 8) | data[sp + 1]; sp += 2
+                      else: bl = b; sp += 1
+                      out.append(data[sp:sp + bl].decode("utf-8", errors="replace"))
                   else:
-                      clen = struct.unpack_from("<H", data, sp)[0]; sp += 2
-                      if clen & 0x8000: clen = ((clen & 0x7FFF) << 16) | struct.unpack_from("<H", data, sp)[0]; sp += 2
-                      out.append(data[sp:sp + clen * 2].decode("utf-16le", errors="replace"))
+                      cl = struct.unpack_from("<H", data, sp)[0]; sp += 2
+                      if cl & 0x8000: cl = ((cl & 0x7FFF) << 16) | struct.unpack_from("<H", data, sp)[0]; sp += 2
+                      out.append(data[sp:sp + cl * 2].decode("utf-16le", errors="replace"))
               return out
 
-          def patch_widget_category(raw, new_cat=0x2000):
+          def patch_cat(raw, new_cat=0x2000):
               buf = bytearray(raw); pos = 8; strings = []; count = 0
               while pos + 8 <= len(buf):
                   ctype, hdr_size, csize = struct.unpack_from("<HHI", buf, pos)
                   if csize == 0: break
-                  if ctype == 0x0001: strings = read_string_pool(buf, pos)
+                  if ctype == 0x0001: strings = read_sp(buf, pos)
                   elif ctype == 0x0102:
-                      _, name, attr_start, attr_size, attr_count = struct.unpack_from("<IIHHH", buf, pos + hdr_size)
+                      _, name, astart, asize, acount = struct.unpack_from("<IIHHH", buf, pos + hdr_size)
                       if (strings[name] if name < len(strings) else "") == "appwidget-provider":
-                          ap = pos + hdr_size + attr_start
-                          for _ in range(attr_count):
+                          ap = pos + hdr_size + astart
+                          for _ in range(acount):
                               _, aname, _, _, _, atype, adata = struct.unpack_from("<IIIHBBI", buf, ap)
                               if (strings[aname] if aname < len(strings) else "") == "widgetCategory" and atype in (0x10, 0x11):
                                   struct.pack_into("<I", buf, ap + 16, new_cat); count += 1
-                                  print(f"Patched widgetCategory 0x{adata:x} -> 0x{new_cat:x}")
-                              ap += attr_size
+                              ap += asize
                   pos += csize
               return bytes(buf), count
-
-          def should_patch(fn):
-              return fn in REQUIRED_TARGETS or (fn.startswith("res/xml/widget_lock_") and fn.endswith(".xml") and not fn.endswith("_oneui.xml"))
 
           patched = set()
           with zipfile.ZipFile(SRC_APK, "r") as zin, zipfile.ZipFile(OUT_APK, "w") as zout:
               for info in zin.infolist():
                   fn = info.filename
-                  if fn.startswith("META-INF/") and (fn.endswith(".SF") or fn.endswith(".RSA") or fn.endswith(".DSA") or fn.endswith(".EC") or fn == "META-INF/MANIFEST.MF"):
+                  if fn.startswith("META-INF/") and (fn.endswith((".SF", ".RSA", ".DSA", ".EC")) or fn == "META-INF/MANIFEST.MF"):
                       continue
                   data = zin.read(fn)
-                  if should_patch(fn):
-                      data, c = patch_widget_category(data, 0x2000)
+                  if fn.startswith("res/xml/widget_lock_") and fn.endswith(".xml") and not fn.endswith("_oneui.xml"):
+                      data, c = patch_cat(data, 0x2000)
                       if c != 1: raise RuntimeError(f"Expected 1 patch in {fn}, got {c}")
-                      patched.add(fn); print(f"Updated {fn}")
+                      patched.add(fn)
                   zinfo = zipfile.ZipInfo(fn, date_time=info.date_time)
-                  zinfo.compress_type = info.compress_type
-                  zinfo.external_attr = info.external_attr
+                  zinfo.compress_type = info.compress_type; zinfo.external_attr = info.external_attr
                   zout.writestr(zinfo, data)
-          missing = REQUIRED_TARGETS - patched
-          if missing: raise RuntimeError(f"Missing lock widget XMLs: {sorted(missing)}")
-          print(f"Successfully patched {len(patched)} lock widget XML files to 0x2000")
+          if REQUIRED - patched: raise RuntimeError(f"Missing: {sorted(REQUIRED - patched)}")
+          print(f"Patched all {len(patched)} One UI lock widgets to 0x2000.")
           PYEOF
 
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           BT_DIR="$(ls -1 "$SDK/build-tools" | sort -V | tail -n 1)"
           ZIPALIGN="$SDK/build-tools/$BT_DIR/zipalign"
           APKSIGNER="$SDK/build-tools/$BT_DIR/apksigner"
-
           KEYSTORE="$HOME/.android/debug.keystore"
           if [ ! -f "$KEYSTORE" ]; then
             mkdir -p "$HOME/.android"
             keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
-
           "$ZIPALIGN" -f -p 4 app/build/outputs/apk/debug/app-debug-unsigned.apk app/build/outputs/apk/debug/app-debug-aligned.apk
           "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/app-debug-aligned.apk
           "$APKSIGNER" verify app/build/outputs/apk/debug/app-debug.apk
